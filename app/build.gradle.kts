@@ -13,13 +13,16 @@ android {
         applicationId = "com.solarsearch"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 8
+        versionName = "0.8"
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
+            // Pas de publication sur le Play Store : l'APK des releases GitHub est signé avec la clé
+            // de débogage, ce qui permet de l'installer par-dessus une version de développement.
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
