@@ -55,7 +55,7 @@ class LocationRepository(private val context: Context) {
     }
 
     private fun get(url: okhttp3.HttpUrl): JSONObject =
-        http.newCall(Request.Builder().url(url).header("User-Agent", "SolarSearch-Android").build()).execute().use { r ->
+        http.newCall(Request.Builder().url(url).header("User-Agent", "Cimelune-Android").build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             JSONObject(r.body.string())
         }

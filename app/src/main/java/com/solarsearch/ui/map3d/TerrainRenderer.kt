@@ -41,6 +41,7 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
     private var texture = 0
     private var indexCount = 0
     private var vertexCount = 0
+    private var surfaceVertexCount = 0
     private var hasTexture = false
     private var overlay: OverlayGeometry? = null
 
@@ -123,12 +124,16 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
             GLES30.glBufferData(GLES30.GL_ELEMENT_ARRAY_BUFFER, g.indexCount * 4, g.indices, GLES30.GL_STATIC_DRAW)
             indexCount = g.indexCount
             vertexCount = g.vertexCount
-            if (pendingLight.get() == null) pendingLight.set(FloatArray(g.vertexCount) { 1f })
+            surfaceVertexCount = g.surfaceVertexCount
+            if (pendingLight.get() == null) pendingLight.set(FloatArray(g.surfaceVertexCount) { 1f })
         }
         pendingLight.getAndSet(null)?.let { l ->
-            if (l.size == vertexCount) {
+            if (l.size == surfaceVertexCount) {
+                // Les parois du socle restent dans la pénombre.
+                val all = l.copyOf(vertexCount)
+                all.fill(TerrainGeometry.WALL_LIGHT, l.size, vertexCount)
                 GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffers[3])
-                GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, l.size * 4, floats(l), GLES30.GL_DYNAMIC_DRAW)
+                GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, all.size * 4, floats(all), GLES30.GL_DYNAMIC_DRAW)
             }
         }
         pendingTexture.getAndSet(null)?.let { b ->
@@ -293,8 +298,9 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
             varying float vLight;
             varying float vDist;
             void main() {
-                vec3 base = texture2D(uTex, vUV).rgb;
-                float diffuse = max(dot(normalize(vNormal), uSun), 0.0) * vLight;
+                // Parois du socle (éclairage négatif) : couleur de terre unie plutôt que la carte étirée.
+                vec3 base = vLight < -0.5 ? vec3(0.42, 0.36, 0.30) : texture2D(uTex, vUV).rgb;
+                float diffuse = max(dot(normalize(vNormal), uSun), 0.0) * (vLight < -0.5 ? 0.6 : vLight);
                 float ambient = mix(0.22, 0.42, uDay);
                 vec3 c = base * (ambient + 0.85 * diffuse * uDay);
                 c = mix(c * vec3(0.55, 0.62, 0.9), c, uDay);

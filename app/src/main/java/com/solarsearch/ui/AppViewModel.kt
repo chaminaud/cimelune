@@ -3,6 +3,14 @@ package com.solarsearch.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.solarsearch.core.astro.AlignTarget
+import com.solarsearch.core.astro.Alignment
+import com.solarsearch.core.astro.AlignmentFinder
+import com.solarsearch.core.astro.Body
+import com.solarsearch.core.astro.normalizeDegrees
+import com.solarsearch.ui.common.cardinal
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.isActive
 import com.solarsearch.core.astro.DayEvents
 import com.solarsearch.core.astro.LunarCalendar
 import com.solarsearch.core.astro.LunarEvent
@@ -84,6 +92,13 @@ data class AppState(
     /** Favoris disponibles hors ligne, et ceux en cours de préparation ([Place.key]). */
     val offlineReady: Set<String> = emptySet(),
     val offlinePreparing: Set<String> = emptySet(),
+    /** Alignements : point visé, astres cherchés, passages trouvés sur 12 mois. */
+    val alignTarget: AlignTarget? = null,
+    val alignBodies: Set<Body> = setOf(Body.SUN, Body.MOON),
+    val alignments: List<Alignment> = emptyList(),
+    val aligning: Boolean = false,
+    val targetResults: List<Place> = emptyList(),
+    val targetSearching: Boolean = false,
     val searching: Boolean = false,
     val message: String? = null,
 ) {
@@ -298,6 +313,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             s.copy(
                 place = place,
                 zone = zone,
+                alignTarget = null,
+                alignments = emptyList(),
+                aligning = false,
                 horizon = null,
                 terrain = TerrainStatus.Loading(0f),
                 date = if (resetToNow) now.toLocalDate() else s.date,
@@ -309,6 +327,78 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         recompute()
         loadTerrain(place)
         loadWeather(place)
+    }
+
+    // ---- Alignements avec un sommet ----
+
+    private var alignJob: Job? = null
+    private var targetSearchJob: Job? = null
+
+    /** Vise le relief à l'azimut touché dans la vue Horizon. */
+    fun setTargetFromHorizon(azimuth: Double) {
+        val h = _state.value.horizon ?: return
+        val az = normalizeDegrees(azimuth)
+        setTarget(AlignTarget("Relief à ${"%.0f".format(az)}° (${cardinal(az)})", az, h.at(az)))
+    }
+
+    fun searchTarget(query: String) {
+        targetSearchJob?.cancel()
+        if (query.trim().length < 2) {
+            _state.update { it.copy(targetResults = emptyList(), targetSearching = false) }
+            return
+        }
+        targetSearchJob = viewModelScope.launch {
+            delay(350)
+            _state.update { it.copy(targetSearching = true) }
+            val results = locationRepo.suggest(query.trim(), _state.value.place)
+            _state.update { it.copy(targetResults = results, targetSearching = false) }
+        }
+    }
+
+    /** Vise un sommet choisi par la recherche : altitude lue sur le modèle de terrain. */
+    fun setTargetPlace(place: Place) {
+        viewModelScope.launch {
+            _state.update { it.copy(targetResults = emptyList(), aligning = true) }
+            val s = _state.value
+            val summit = terrainRepo.summitElevation(place.lat, place.lon)
+            if (summit == null) {
+                _state.update { it.copy(aligning = false, message = "Altitude du sommet indisponible (réseau ?)") }
+                return@launch
+            }
+            val eye = (s.horizon?.observerElevation ?: 0.0) + 1.7
+            setTarget(AlignTarget.summit(place.name.substringBefore(" ("), s.place.lat, s.place.lon, eye, place.lat, place.lon, summit))
+        }
+    }
+
+    fun setAlignBodies(bodies: Set<Body>) {
+        _state.update { it.copy(alignBodies = bodies) }
+        computeAlignments()
+    }
+
+    fun clearTarget() {
+        alignJob?.cancel()
+        _state.update { it.copy(alignTarget = null, alignments = emptyList(), aligning = false) }
+    }
+
+    private fun setTarget(target: AlignTarget) {
+        _state.update { it.copy(alignTarget = target) }
+        computeAlignments()
+    }
+
+    /** Passages sur 12 mois à partir de la date choisie. */
+    private fun computeAlignments() {
+        alignJob?.cancel()
+        val s = _state.value
+        val target = s.alignTarget ?: return
+        _state.update { it.copy(aligning = true, alignments = emptyList()) }
+        alignJob = viewModelScope.launch {
+            val from = s.date.atStartOfDay(s.zone).toInstant()
+            val found = withContext(Dispatchers.Default) {
+                val ctx = coroutineContext
+                AlignmentFinder.find(target, s.place.lat, s.place.lon, from, from.plus(365, ChronoUnit.DAYS), s.alignBodies) { !ctx.isActive }
+            }
+            _state.update { if (it.alignTarget == target) it.copy(alignments = found, aligning = false) else it }
+        }
     }
 
     private fun loadTerrain(place: Place) {
@@ -350,7 +440,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         LunarAlerts.notify(
             getApplication(),
             "test",
-            e?.let { "Test : ${LunarAlerts.title(it)}" } ?: "Test SolarSearch",
+            e?.let { "Test : ${LunarAlerts.title(it)}" } ?: "Test Cimélune",
             "Les notifications des lunes remarquables fonctionnent.",
         )
     }

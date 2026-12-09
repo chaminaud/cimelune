@@ -1,6 +1,14 @@
 package com.solarsearch.ui.horizon
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
+import com.solarsearch.ui.AppViewModel
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +54,10 @@ import kotlin.math.floor
  * Glisser pour se déplacer en azimut, pincer pour zoomer.
  */
 @Composable
-fun HorizonScreen(state: AppState) {
+fun HorizonScreen(state: AppState, vm: AppViewModel) {
+    var alignOpen by rememberSaveable { mutableStateOf(false) }
+    /** Mode « toucher le relief » : le prochain appui sur le diagramme choisit la cible. */
+    var picking by remember { mutableStateOf(false) }
     var center by rememberSaveable(state.place.lat >= 0) { mutableFloatStateOf(if (state.place.lat >= 0) 180f else 0f) }
     var span by rememberSaveable { mutableFloatStateOf(200f) }
     val textMeasurer = rememberTextMeasurer()
@@ -55,6 +66,13 @@ fun HorizonScreen(state: AppState) {
         Canvas(
             Modifier
                 .fillMaxSize()
+                .pointerInput(picking) {
+                    if (picking) detectTapGestures { p ->
+                        vm.setTargetFromHorizon(center + (p.x / size.width - 0.5) * span)
+                        picking = false
+                        alignOpen = true
+                    }
+                }
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, _ ->
                         span = (span / zoom).coerceIn(30f, 360f)
@@ -82,6 +100,27 @@ fun HorizonScreen(state: AppState) {
             drawHourMarks(chart, state, textMeasurer)
             drawCurrentMoon(chart, state)
             drawCurrentSun(chart, state)
+            state.alignTarget?.let { drawTarget(chart, it.azimuth, it.elevation) }
+        }
+
+        Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(
+                colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+                selected = alignOpen || state.alignTarget != null,
+                onClick = { alignOpen = !alignOpen; picking = false },
+                label = { Text(if (state.alignTarget != null) "🎯 ${state.alignTarget.name.substringBefore(',')}" else "🎯 Alignement", maxLines = 1) },
+            )
+            if (picking) {
+                Surface(shape = MaterialTheme.shapes.small, tonalElevation = 3.dp) {
+                    Text("Touchez le relief à viser", Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            } else if (alignOpen) {
+                AlignPanel(
+                    state, vm,
+                    onPickOnHorizon = { picking = true; alignOpen = false },
+                    onPassage = { vm.goTo(it.time); center = it.azimuth.toFloat(); alignOpen = false },
+                )
+            }
         }
         Text(
             "Glisser : tourner · Pincer : zoomer\n— jour choisi   - - solstice été (orange) / hiver (bleu)   ··· lune",
@@ -89,6 +128,17 @@ fun HorizonScreen(state: AppState) {
             style = MaterialTheme.typography.labelSmall,
             color = Color.White.copy(alpha = 0.85f),
         )
+    }
+}
+
+/** Mire sur la cible de l'alignement. */
+private fun DrawScope.drawTarget(c: Chart, az: Double, el: Double) {
+    val p = Offset(c.x(az), c.y(el))
+    val red = Color(0xFFE53935)
+    drawCircle(Color.White, radius = 15f, center = p, style = Stroke(width = 6f))
+    drawCircle(red, radius = 15f, center = p, style = Stroke(width = 3.5f))
+    for ((dx, dy) in listOf(1f to 0f, -1f to 0f, 0f to 1f, 0f to -1f)) {
+        drawLine(red, Offset(p.x + dx * 9f, p.y + dy * 9f), Offset(p.x + dx * 26f, p.y + dy * 26f), strokeWidth = 3.5f)
     }
 }
 

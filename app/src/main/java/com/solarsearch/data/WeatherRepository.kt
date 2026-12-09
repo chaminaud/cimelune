@@ -46,7 +46,7 @@ class WeatherRepository(context: Context) {
             val url = "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&hourly=%s&forecast_days=16&timeformat=unixtime"
                 .format(Locale.US, lat, lon, vars)
             try {
-                client.newCall(Request.Builder().url(url).header("User-Agent", "SolarSearch-Android").build()).execute().use { response ->
+                client.newCall(Request.Builder().url(url).header("User-Agent", "Cimelune-Android").build()).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("Météo : HTTP ${response.code}")
                     val body = response.body.string()
                     val parsed = parse(JSONObject(body).getJSONObject("hourly"))

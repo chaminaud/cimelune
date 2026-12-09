@@ -28,7 +28,7 @@ class OfflineStore(private val context: Context) {
         val map3d = MapStyle.entries.sumOf { maps.pinOffline(it, place.lat, place.lon, MAP3D_HALF_EXTENT_M) }
         val map2d = prefetch2D(place.lat, place.lon)
         val forecast = runCatching { weather.forecast(place.lat, place.lon, persist = true) }.isSuccess
-        android.util.Log.i("SolarSearch", "Hors ligne ${place.key} : relief $relief, carte 3D $map3d, carte 2D $map2d manquantes, météo $forecast")
+        android.util.Log.i("Cimelune", "Hors ligne ${place.key} : relief $relief, carte 3D $map3d, carte 2D $map2d manquantes, météo $forecast")
         return relief + map3d + map2d == 0 && forecast
     }
 

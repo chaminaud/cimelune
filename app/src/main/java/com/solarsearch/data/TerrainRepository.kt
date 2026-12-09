@@ -131,6 +131,25 @@ class TerrainRepository(context: Context) {
         }
     }
 
+    /**
+     * Altitude d'un sommet : point le plus haut dans un rayon de 150 m autour des coordonnées
+     * (le modèle de terrain lisse les pointes, et les coordonnées publiées sont parfois un peu décalées).
+     */
+    suspend fun summitElevation(lat: Double, lon: Double): Double? {
+        val grid = runCatching { elevationSource(lat, lon, 600.0) }.getOrNull() ?: return null
+        return withContext(Dispatchers.Default) {
+            val dLat = 150.0 / 111_320.0
+            val dLon = dLat / kotlin.math.cos(Math.toRadians(lat))
+            var best = Double.NaN
+            for (j in -10..10) for (i in -10..10) {
+                if (i * i + j * j > 100) continue
+                val h = grid.elevation(lat + dLat * j / 10, lon + dLon * i / 10)
+                if (!h.isNaN() && (best.isNaN() || h > best)) best = h
+            }
+            best.takeUnless { it.isNaN() }
+        }
+    }
+
     /** Altitude la plus basse dans un rayon [radius] autour du lieu (fond de vallée), ou null. */
     suspend fun lowestAround(lat: Double, lon: Double, radius: Double = 5_000.0): Double? {
         val grid = runCatching { elevationSource(lat, lon, radius) }.getOrNull() ?: return null
@@ -204,7 +223,7 @@ class TerrainRepository(context: Context) {
     private fun download(key: TileKey, target: File) {
         val request = Request.Builder()
             .url(Terrarium.url(key))
-            .header("User-Agent", "SolarSearch-Android")
+            .header("User-Agent", "Cimelune-Android")
             .build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")

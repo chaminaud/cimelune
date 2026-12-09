@@ -78,7 +78,7 @@ object PlaceExport {
                 GpxWaypoint(p.lat, p.lon, displayName(state), state.horizon?.observerElevation, desc)
             ),
             tracks = tracks,
-            name = "SolarSearch – ${displayName(state)}",
+            name = "Cimélune – ${displayName(state)}",
             time = Instant.now(),
         )
     }

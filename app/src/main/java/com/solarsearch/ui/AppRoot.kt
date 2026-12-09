@@ -89,7 +89,7 @@ fun AppRoot(vm: AppViewModel, openCalendar: Int = 0) {
         Box(Modifier.padding(padding).fillMaxSize()) {
             tabStates.SaveableStateProvider(tab) { when (Tab.entries[tab]) {
                 Tab.MAP -> MapScreen(state, onPointSelected = vm::selectPoint)
-                Tab.HORIZON -> HorizonScreen(state)
+                Tab.HORIZON -> HorizonScreen(state, vm)
                 Tab.AR -> ArScreen(state)
                 Tab.TABLE -> TableScreen(state)
                 Tab.CALENDAR -> CalendarScreen(

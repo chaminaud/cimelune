@@ -53,7 +53,7 @@ class MapTileRepository(context: Context) {
 
     /** Tuiles des lieux favoris, gardées pour l'usage hors ligne. */
     private val offlineDir = File(context.filesDir, "offline/maptiles")
-    private val userAgent = "SolarSearch-Android/1.0 (${context.packageName})"
+    private val userAgent = "Cimelune-Android/1.0 (${context.packageName})"
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)

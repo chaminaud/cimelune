@@ -1,4 +1,4 @@
-# SolarSearch
+# Cimélune
 
 Application Android (Kotlin + Jetpack Compose) pour visualiser et anticiper la position du soleil
 en un lieu donné, à n'importe quelle date et heure, en tenant compte du relief.
@@ -12,6 +12,7 @@ en un lieu donné, à n'importe quelle date et heure, en tenant compte du relief
   - Brouillard et mer de nuages prévus à l'heure choisie : nappe à l'altitude de la couche ; en vue sur place dans le brouillard, la visibilité est réduite.
   - Les boutons **Soleil** et **Lune** affichent ou masquent les courses du soleil et de la lune, en 2D comme en 3D.
 - **Horizon** : diagramme azimut/hauteur avec le profil du relief, la trajectoire du jour et celles des solstices.
+- **Alignement avec un sommet** (onglet Horizon, bouton 🎯) : on vise un point du relief (en le touchant sur le profil d'horizon) ou un sommet par son nom (altitude lue sur le modèle de terrain, courbure terrestre comprise). L'application liste sur 12 mois les passages du soleil et de la lune juste derrière (à moins de 1,5°), en indiquant s'ils sont centrés ; un appui place la date et l'heure dessus. Un avertissement signale un sommet caché par un relief plus proche.
 - **Caméra** : réalité augmentée, avec la course du soleil et la ligne d'horizon par-dessus l'image de la caméra.
 - **Heures** : lever et coucher théoriques et réels, midi solaire, crépuscules, golden et blue hour, 7 jours suivants. Lune : phase, illumination, lever et coucher (avec relief), culmination.
 - **Lunes** : calendrier sur 12 mois des phases et des lunes remarquables (super lune, micro lune, lune bleue, lune de sang et éclipses de Lune, avec leur visibilité depuis le lieu). Un appui sur un événement place la date et l'heure dessus. Notifications en option pour les lunes remarquables : la veille à 20 h, le jour même à 8 h et environ 1 h avant. La même page liste les matins de brouillard ou de mer de nuages prévus sur 16 jours, avec une notification en option la veille à 20 h.

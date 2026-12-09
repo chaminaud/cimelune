@@ -84,8 +84,15 @@ class OrbitCamera {
             val ex = -f[0] * d
             val ez = -f[2] * d
             var ey = -f[1] * d
-            // En montagne, une caméra rasante passerait sous le relief : on la garde 100 m au-dessus du sol.
-            groundAt?.let { ground -> ey = maxOf(ey, ground(ex, ez) + 0.1f) }
+            groundAt?.let { ground ->
+                // En montagne, une caméra rasante frôlerait ou traverserait un versant : on la garde 400 m au-dessus du sol…
+                ey = maxOf(ey, ground(ex, ez) + 0.4f)
+                // … et on la relève si un versant cache le lieu (ligne de vue de l'œil au lieu dégagée).
+                for (k in 0..16) {
+                    val t = 0.2f + 0.8f * k / 16f
+                    ey = maxOf(ey, (ground(ex * t, ez * t) + 0.1f) / t)
+                }
+            }
             Matrix.setLookAtM(view, 0, ex, ey, ez, 0f, 0f, 0f, 0f, 1f, 0f)
             eye = floatArrayOf(ex, ey, ez)
             Matrix.perspectiveM(proj, 0, 45f, aspect, d / 50f, d * 4f + 30f)
@@ -169,8 +176,13 @@ class TerrainGeometry(
     val indices: IntBuffer,
     val indexCount: Int,
     val vertexCount: Int,
+    /** Sommets du relief proprement dit (les suivants forment les parois du socle). */
+    val surfaceVertexCount: Int = vertexCount,
 ) {
     companion object {
+        /** Marqueur d'éclairage des parois du socle : le shader les peint d'une couleur unie. */
+        const val WALL_LIGHT = -1f
+
         fun build(mesh: TerrainMesh, image: MapImage, exaggeration: Float): TerrainGeometry {
             val n = mesh.size
             val base = mesh.centerHeight
@@ -203,7 +215,48 @@ class TerrainGeometry(
                 idx[c++] = a; idx[c++] = b; idx[c++] = d
                 idx[c++] = b; idx[c++] = e; idx[c++] = d
             }
-            return TerrainGeometry(floats(pos), floats(nor), floats(uv), ints(idx), idx.size, n * n)
+            // Socle : parois verticales sur le pourtour, pour ne pas voir le ciel sous le relief depuis l'extérieur.
+            val ring = buildList {
+                for (i in 0 until n - 1) add(i)                              // bord j = 0
+                for (j in 0 until n - 1) add(j * n + n - 1)                  // bord i = n - 1
+                for (i in n - 1 downTo 1) add((n - 1) * n + i)               // bord j = n - 1
+                for (j in n - 1 downTo 1) add(j * n)                         // bord i = 0
+            }
+            val minH = mesh.heights.minOrNull()?.toDouble() ?: base
+            val bottom = ((minH - base) * exaggeration / 1000 - 0.3).toFloat()
+            // Parois : haut et bas dupliqués (sommets propres aux parois, pour leur couleur unie).
+            val m = ring.size
+            val total = n * n + 2 * m
+            val pos2 = pos.copyOf(total * 3)
+            val nor2 = nor.copyOf(total * 3)
+            val uv2 = uv.copyOf(total * 2)
+            ring.forEachIndexed { r, top ->
+                val ox = pos[top * 3]
+                val oz = pos[top * 3 + 2]
+                val len = kotlin.math.sqrt(ox * ox + oz * oz).coerceAtLeast(1e-3f)
+                for ((k, y) in listOf(n * n + r to pos[top * 3 + 1], n * n + m + r to bottom)) {
+                    pos2[k * 3] = ox
+                    pos2[k * 3 + 1] = y
+                    pos2[k * 3 + 2] = oz
+                    // Normale horizontale vers l'extérieur.
+                    nor2[k * 3] = ox / len
+                    nor2[k * 3 + 1] = 0f
+                    nor2[k * 3 + 2] = oz / len
+                    uv2[k * 2] = uv[top * 2]
+                    uv2[k * 2 + 1] = uv[top * 2 + 1]
+                }
+            }
+            val idx2 = idx.copyOf(idx.size + m * 6)
+            var c2 = idx.size
+            for (r in 0 until m) {
+                val a = n * n + r
+                val b = n * n + (r + 1) % m
+                val a2 = a + m
+                val b2 = b + m
+                idx2[c2++] = a; idx2[c2++] = a2; idx2[c2++] = b
+                idx2[c2++] = b; idx2[c2++] = a2; idx2[c2++] = b2
+            }
+            return TerrainGeometry(floats(pos2), floats(nor2), floats(uv2), ints(idx2), idx2.size, total, n * n)
         }
     }
 }
