@@ -55,6 +55,19 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
     fun setLight(l: FloatArray) { lastLight = l; pendingLight.set(l) }
     fun setOverlay(o: OverlayGeometry) = pendingOverlay.set(o)
 
+    @Volatile private var clearRequested = false
+
+    /** Ne plus dessiner le relief (changement de lieu) jusqu'à la prochaine géométrie. */
+    fun clearTerrain() {
+        lastGeometry = null
+        lastTexture = null
+        lastLight = null
+        pendingGeometry.set(null)
+        pendingTexture.set(null)
+        pendingLight.set(null)
+        clearRequested = true
+    }
+
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         terrainProgram = program(TERRAIN_VS, TERRAIN_FS)
         overlayProgram = program(OVERLAY_VS, OVERLAY_FS)
@@ -97,6 +110,11 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
     }
 
     private fun upload() {
+        if (clearRequested) {
+            clearRequested = false
+            indexCount = 0
+            hasTexture = false
+        }
         pendingGeometry.getAndSet(null)?.let { g ->
             bind(buffers[0], g.positions, g.vertexCount * 3)
             bind(buffers[1], g.normals, g.vertexCount * 3)

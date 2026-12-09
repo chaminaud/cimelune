@@ -4,6 +4,8 @@ Application Android (Kotlin + Jetpack Compose) pour visualiser et anticiper la p
 en un lieu donné, à n'importe quelle date et heure, en tenant compte du relief.
 
 ## Vues
+
+- **Recherche de lieu** : suggestions au fil de la saisie (adresses, communes et sommets en France via l'IGN, villes du monde via Open-Meteo), historique des derniers lieux et favoris (cœur dans le bandeau ou dans la liste).
 - **Carte** : diagramme polaire du soleil et de la lune sur fond OpenStreetMap. Directions du lever et du coucher réels, soleil et lune à l'heure choisie. Ombre portée, à l'échelle, d'un objet de hauteur choisie (1,8 à 100 m). La rose des vents passe de « nord en haut » à « suit la boussole » : la carte tourne avec le téléphone, à plat ou tenu droit. On peut aussi la tourner à deux doigts. Un appui long choisit le lieu.
   - Le mode **3D** affiche le relief à ±5 km en volume, avec la carte OSM ou OpenTopoMap plaquée dessus. Il est éclairé par le soleil à l'heure choisie, avec les ombres portées des montagnes, et le dôme des courses du soleil et de la lune. Glisser pour tourner et incliner, pincer pour zoomer. Le relief peut être exagéré (×1, ×1,5, ×2).
   - Le bouton **Vue sur place** place la caméra à hauteur d'homme sur le lieu, sans exagération du relief, avec la silhouette des montagnes lointaines. Glisser pour regarder autour, pincer pour zoomer. Un appui long sur le relief, en 3D, choisit un autre lieu.
@@ -30,6 +32,7 @@ en un lieu donné, à n'importe quelle date et heure, en tenant compte du relief
 
 ## Sources de données (gratuites, sans clé)
 - Altitudes : AWS Terrain Tiles (format Terrarium), mises en cache dans `cacheDir/terrarium`.
+- Recherche : autocomplétion de la Géoplateforme IGN (`data.geopf.fr/geocodage/completion`) et géocodage Open-Meteo ; repli sur le géocodeur Android.
 - Météo : Open-Meteo (prévisions horaires sur 16 jours, couverture nuageuse par niveau de pression pour situer les couches basses).
 - Fond de carte : OpenStreetMap (osmdroid). En 3D : tuiles OpenStreetMap ou OpenTopoMap, mises en cache dans `cacheDir/maptiles`.
 - Fuseau horaire du lieu : Open-Meteo (`timezone=auto`), avec repli sur le fuseau de l'appareil hors ligne.

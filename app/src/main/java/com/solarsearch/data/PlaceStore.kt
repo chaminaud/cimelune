@@ -7,6 +7,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -38,6 +40,34 @@ class PlaceStore(private val context: Context) {
     suspend fun setNotifyLunar(enabled: Boolean) {
         context.dataStore.edit { it[notifyKey] = enabled }
     }
+
+    // ---- Favoris et historique (listes JSON) ----
+
+    private val favoritesKey = stringPreferencesKey("favorites")
+    private val historyKey = stringPreferencesKey("history")
+
+    suspend fun favorites(): List<Place> = decode(context.dataStore.data.first()[favoritesKey])
+    suspend fun history(): List<Place> = decode(context.dataStore.data.first()[historyKey])
+
+    suspend fun saveFavorites(places: List<Place>) {
+        context.dataStore.edit { it[favoritesKey] = encode(places) }
+    }
+
+    suspend fun saveHistory(places: List<Place>) {
+        context.dataStore.edit { it[historyKey] = encode(places) }
+    }
+
+    private fun encode(places: List<Place>): String = JSONArray().apply {
+        places.forEach { put(JSONObject().put("lat", it.lat).put("lon", it.lon).put("name", it.name)) }
+    }.toString()
+
+    private fun decode(json: String?): List<Place> = runCatching {
+        val a = JSONArray(json ?: return emptyList())
+        (0 until a.length()).map { i ->
+            val o = a.getJSONObject(i)
+            Place(o.getDouble("lat"), o.getDouble("lon"), o.optString("name"))
+        }
+    }.getOrDefault(emptyList())
 
     suspend fun load(): Place? {
         val prefs = context.dataStore.data.first()

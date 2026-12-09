@@ -109,6 +109,9 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
     val rotationGesture = remember { mutableStateOf<RotationGestureOverlay?>(null) }
     val mapView = remember {
         MapView(context).apply {
+            // Retirée de l'écran pendant la vue 3D : osmdroid la détruirait (tuiles et calques) ;
+            // on la libère nous-mêmes quand l'écran Carte disparaît (onDetach plus bas).
+            setDestroyMode(false)
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
@@ -145,8 +148,11 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
         }
     }
 
-    LaunchedEffect(state.place) {
-        mapView.controller.setCenter(GeoPoint(state.place.lat, state.place.lon))
+    LaunchedEffect(state.place, is3D) {
+        if (!is3D) {
+            mapView.controller.setCenter(GeoPoint(state.place.lat, state.place.lon))
+            mapView.invalidate()
+        }
     }
 
     // Suivi de la boussole : la carte tourne pour que le haut de l'écran pointe dans la direction regardée.

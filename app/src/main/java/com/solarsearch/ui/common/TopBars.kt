@@ -23,6 +23,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -106,6 +111,13 @@ fun PlaceBar(state: AppState, vm: AppViewModel) {
             if (state.terrain is TerrainStatus.Error) {
                 IconButton(onClick = vm::retryTerrain) { Icon(Icons.Filled.Refresh, "Réessayer") }
             }
+            val favorite = state.favorites.any { it.sameSpot(state.place) }
+            IconButton(onClick = { vm.toggleFavorite(state.place) }) {
+                Icon(
+                    if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                    if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
+                )
+            }
             IconButton(onClick = { searchOpen = true }) { Icon(Icons.Filled.Search, "Rechercher un lieu") }
             ExportMenu(state)
             IconButton(onClick = {
@@ -125,6 +137,9 @@ fun PlaceBar(state: AppState, vm: AppViewModel) {
             state = state,
             onSearch = vm::search,
             onPick = { vm.selectPlace(it); searchOpen = false },
+            onToggleFavorite = vm::toggleFavorite,
+            onRemoveHistory = vm::removeFromHistory,
+            onClearHistory = vm::clearHistory,
             onDismiss = { searchOpen = false },
         )
     }
@@ -185,11 +200,16 @@ private fun ExportMenu(state: AppState) {
 @Composable
 private fun SearchDialog(
     state: AppState,
-    onSearch: (String) -> Unit,
+    onSearch: (String, Boolean) -> Unit,
     onPick: (Place) -> Unit,
+    onToggleFavorite: (Place) -> Unit,
+    onRemoveHistory: (Place) -> Unit,
+    onClearHistory: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    val typing = query.trim().length >= 2
+    fun isFav(p: Place) = state.favorites.any { it.sameSpot(p) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Rechercher un lieu") },
@@ -197,33 +217,121 @@ private fun SearchDialog(
             Column {
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it },
+                    onValueChange = {
+                        query = it
+                        onSearch(it, false)
+                    },
                     singleLine = true,
                     placeholder = { Text("Ville, sommet, adresse…") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { onSearch(query) }),
+                    keyboardActions = KeyboardActions(onSearch = { onSearch(query, true) }),
                     trailingIcon = {
-                        IconButton(onClick = { onSearch(query) }) { Icon(Icons.Filled.Search, "Rechercher") }
+                        if (state.searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else if (query.isNotEmpty()) IconButton(onClick = { query = ""; onSearch("", true) }) {
+                            Icon(Icons.Filled.Clear, "Effacer")
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (state.searching) {
-                    CircularProgressIndicator(Modifier.padding(16.dp).size(24.dp))
-                }
-                state.message?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall) }
-                LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items(state.searchResults) { place ->
-                        Text(
-                            place.name,
-                            Modifier.fillMaxWidth().clickable { onPick(place) }.padding(vertical = 12.dp),
-                        )
-                        HorizontalDivider()
+                LazyColumn(Modifier.heightIn(max = 380.dp)) {
+                    if (typing) {
+                        if (state.searchResults.isEmpty() && !state.searching) {
+                            item { state.message?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall) } }
+                        }
+                        items(state.searchResults) { place ->
+                            PlaceRow(place, null, onPick) {
+                                FavoriteButton(isFav(place)) { onToggleFavorite(place) }
+                            }
+                        }
+                    } else {
+                        if (state.favorites.isNotEmpty()) {
+                            item { SectionTitle("Favoris") }
+                            items(state.favorites) { place ->
+                                PlaceRow(place, Icons.Filled.Favorite, onPick) {
+                                    FavoriteButton(true) { onToggleFavorite(place) }
+                                }
+                            }
+                        }
+                        if (state.history.isNotEmpty()) {
+                            item {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    SectionTitle("Récents", Modifier.weight(1f))
+                                    TextButton(onClick = onClearHistory) { Text("Effacer") }
+                                }
+                            }
+                            items(state.history) { place ->
+                                PlaceRow(place, null, onPick, leadingRes = R.drawable.ic_history) {
+                                    FavoriteButton(isFav(place)) { onToggleFavorite(place) }
+                                    IconButton(onClick = { onRemoveHistory(place) }) { Icon(Icons.Filled.Close, "Retirer de l'historique") }
+                                }
+                            }
+                        }
+                        if (state.favorites.isEmpty() && state.history.isEmpty()) {
+                            item {
+                                Text(
+                                    "Tapez quelques lettres : les suggestions s'affichent au fil de la saisie. " +
+                                        "Le cœur ajoute un lieu aux favoris.",
+                                    Modifier.padding(top = 12.dp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
     )
+}
+
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        modifier.padding(top = 12.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+@Composable
+private fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(
+            if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
+            tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun PlaceRow(
+    place: Place,
+    leading: androidx.compose.ui.graphics.vector.ImageVector?,
+    onPick: (Place) -> Unit,
+    leadingRes: Int? = null,
+    actions: @Composable () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable { onPick(place) }.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        when {
+            leadingRes != null -> Icon(painterResource(leadingRes), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            leading != null -> Icon(leading, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> Icon(Icons.Filled.Place, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            place.name.ifEmpty { "%.4f, %.4f".format(place.lat, place.lon) },
+            Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        actions()
+    }
+    HorizontalDivider()
 }
 
 /** Sélection de la date et de l'heure, commune à toutes les vues. */

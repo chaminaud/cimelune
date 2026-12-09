@@ -116,6 +116,12 @@ fun Map3DView(
     LaunchedEffect(state.place, style) {
         error = null
         progress = 0f
+        // Nouveau lieu : l'ancienne carte ne doit pas être plaquée sur le nouveau relief en attendant.
+        if (mesh?.let { it.centerLat != state.place.lat || it.centerLon != state.place.lon } == true) {
+            mesh = null
+            image = null
+            renderer.clearTerrain()
+        }
         try {
             val m = mesh?.takeIf { it.centerLat == state.place.lat && it.centerLon == state.place.lon }
                 ?: withContext(Dispatchers.Default) {

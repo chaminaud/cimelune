@@ -77,6 +77,9 @@ data class AppState(
     val weatherEvents: List<WeatherEvent> = emptyList(),
     val notifyFog: Boolean = false,
     val searchResults: List<Place> = emptyList(),
+    val favorites: List<Place> = emptyList(),
+    /** Derniers lieux choisis par la recherche, le plus récent en premier. */
+    val history: List<Place> = emptyList(),
     val searching: Boolean = false,
     val message: String? = null,
 ) {
@@ -108,6 +111,8 @@ data class AppState(
     }
 }
 
+private const val HISTORY_SIZE = 15
+
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val terrainRepo = TerrainRepository(application)
@@ -125,7 +130,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            _state.update { it.copy(notifyLunar = placeStore.notifyLunar(), notifyFog = placeStore.notifyFog()) }
+            _state.update {
+                it.copy(
+                    notifyLunar = placeStore.notifyLunar(),
+                    notifyFog = placeStore.notifyFog(),
+                    favorites = placeStore.favorites(),
+                    history = placeStore.history(),
+                )
+            }
             val place = placeStore.load() ?: AppState.DEFAULT_PLACE
             applyPlace(place, resetToNow = true)
         }
@@ -134,8 +146,40 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     // ---- Lieu ----
 
     fun selectPlace(place: Place) {
-        _state.update { it.copy(searchResults = emptyList()) }
-        viewModelScope.launch { applyPlace(place, resetToNow = false) }
+        searchJob?.cancel()
+        _state.update { s ->
+            s.copy(
+                searchResults = emptyList(),
+                searching = false,
+                message = null,
+                history = (listOf(place) + s.history.filterNot { it.sameSpot(place) }).take(HISTORY_SIZE),
+            )
+        }
+        viewModelScope.launch {
+            placeStore.saveHistory(_state.value.history)
+            applyPlace(place, resetToNow = false)
+        }
+    }
+
+    fun isFavorite(place: Place) = _state.value.favorites.any { it.sameSpot(place) }
+
+    fun toggleFavorite(place: Place) {
+        _state.update { s ->
+            val favs = if (s.favorites.any { it.sameSpot(place) }) s.favorites.filterNot { it.sameSpot(place) }
+            else s.favorites + place
+            s.copy(favorites = favs)
+        }
+        viewModelScope.launch { placeStore.saveFavorites(_state.value.favorites) }
+    }
+
+    fun removeFromHistory(place: Place) {
+        _state.update { s -> s.copy(history = s.history.filterNot { it.sameSpot(place) }) }
+        viewModelScope.launch { placeStore.saveHistory(_state.value.history) }
+    }
+
+    fun clearHistory() {
+        _state.update { it.copy(history = emptyList()) }
+        viewModelScope.launch { placeStore.saveHistory(emptyList()) }
     }
 
     fun selectPoint(lat: Double, lon: Double) {
@@ -159,16 +203,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun search(query: String) {
-        if (query.isBlank()) return
-        viewModelScope.launch {
+    private var searchJob: Job? = null
+
+    /**
+     * Recherche pendant la saisie : on attend une courte pause de frappe ([immediate] = false),
+     * et chaque nouvelle saisie annule la précédente.
+     */
+    fun search(query: String, immediate: Boolean = true) {
+        searchJob?.cancel()
+        if (query.trim().length < 2) {
+            _state.update { it.copy(searchResults = emptyList(), searching = false, message = null) }
+            return
+        }
+        searchJob = viewModelScope.launch {
+            if (!immediate) delay(350)
             _state.update { it.copy(searching = true) }
-            val results = locationRepo.search(query)
+            val results = locationRepo.suggest(query.trim(), _state.value.place)
             _state.update {
                 it.copy(
                     searching = false,
                     searchResults = results,
-                    message = if (results.isEmpty()) "Aucun résultat pour « $query »" else null,
+                    message = if (results.isEmpty()) "Aucun résultat pour « ${query.trim()} »" else null,
                 )
             }
         }
