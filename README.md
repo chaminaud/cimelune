@@ -6,10 +6,14 @@ en un lieu donné, à n'importe quelle date et heure, en tenant compte du relief
 ## Vues
 - **Carte** : diagramme polaire du soleil et de la lune sur fond OpenStreetMap. Directions du lever et du coucher réels, soleil et lune à l'heure choisie. Ombre portée, à l'échelle, d'un objet de hauteur choisie (1,8 à 100 m). La rose des vents passe de « nord en haut » à « suit la boussole » : la carte tourne avec le téléphone, à plat ou tenu droit. On peut aussi la tourner à deux doigts. Un appui long choisit le lieu.
   - Le mode **3D** affiche le relief à ±5 km en volume, avec la carte OSM ou OpenTopoMap plaquée dessus. Il est éclairé par le soleil à l'heure choisie, avec les ombres portées des montagnes, et le dôme des courses du soleil et de la lune. Glisser pour tourner et incliner, pincer pour zoomer. Le relief peut être exagéré (×1, ×1,5, ×2).
+  - Le bouton **Vue sur place** place la caméra à hauteur d'homme sur le lieu, sans exagération du relief, avec la silhouette des montagnes lointaines. Glisser pour regarder autour, pincer pour zoomer. Un appui long sur le relief, en 3D, choisit un autre lieu.
+  - Brouillard et mer de nuages prévus à l'heure choisie : nappe à l'altitude de la couche ; en vue sur place dans le brouillard, la visibilité est réduite.
+  - Les boutons **Soleil** et **Lune** affichent ou masquent les courses du soleil et de la lune, en 2D comme en 3D.
 - **Horizon** : diagramme azimut/hauteur avec le profil du relief, la trajectoire du jour et celles des solstices.
 - **Caméra** : réalité augmentée, avec la course du soleil et la ligne d'horizon par-dessus l'image de la caméra.
 - **Heures** : lever et coucher théoriques et réels, midi solaire, crépuscules, golden et blue hour, 7 jours suivants. Lune : phase, illumination, lever et coucher (avec relief), culmination.
-- **Lunes** : calendrier sur 12 mois des phases et des lunes remarquables (super lune, micro lune, lune bleue, lune de sang et éclipses de Lune, avec leur visibilité depuis le lieu). Un appui sur un événement place la date et l'heure dessus. Notifications en option pour les lunes remarquables : la veille à 20 h, le jour même à 8 h et environ 1 h avant.
+- **Lunes** : calendrier sur 12 mois des phases et des lunes remarquables (super lune, micro lune, lune bleue, lune de sang et éclipses de Lune, avec leur visibilité depuis le lieu). Un appui sur un événement place la date et l'heure dessus. Notifications en option pour les lunes remarquables : la veille à 20 h, le jour même à 8 h et environ 1 h avant. La même page liste les matins de brouillard ou de mer de nuages prévus sur 16 jours, avec une notification en option la veille à 20 h.
+- **Météo** : temps prévu à l'heure choisie dans le bandeau (ciel, nuages, brouillard, « soleil voilé ») et prévisions de la journée dans Heures.
 - Sur toutes les vues, le bandeau donne la position du soleil et de la lune. L'horizon et la caméra tracent aussi la course de la lune.
 - **Export** (bouton partager) : fichier GPX avec le point et les directions de lever et de coucher, à partager (IGNrando, OsmAnd…) ou à enregistrer. Ouverture dans une application de carte (`geo:`), dans Google Maps ou sur le Géoportail IGN. Copie des coordonnées.
 
@@ -26,6 +30,7 @@ en un lieu donné, à n'importe quelle date et heure, en tenant compte du relief
 
 ## Sources de données (gratuites, sans clé)
 - Altitudes : AWS Terrain Tiles (format Terrarium), mises en cache dans `cacheDir/terrarium`.
+- Météo : Open-Meteo (prévisions horaires sur 16 jours, couverture nuageuse par niveau de pression pour situer les couches basses).
 - Fond de carte : OpenStreetMap (osmdroid). En 3D : tuiles OpenStreetMap ou OpenTopoMap, mises en cache dans `cacheDir/maptiles`.
 - Fuseau horaire du lieu : Open-Meteo (`timezone=auto`), avec repli sur le fuseau de l'appareil hors ligne.
 

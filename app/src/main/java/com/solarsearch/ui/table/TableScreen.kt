@@ -23,6 +23,7 @@ import com.solarsearch.core.astro.DayEvents
 import com.solarsearch.core.astro.DayKind
 import com.solarsearch.core.astro.LunarPosition
 import com.solarsearch.core.astro.SolarPosition
+import com.solarsearch.core.weather.WeatherAnalysis
 import com.solarsearch.ui.AppState
 import com.solarsearch.ui.common.DATE_SHORT
 import com.solarsearch.ui.common.cardinal
@@ -102,6 +103,33 @@ fun TableScreen(state: AppState) {
                     e.terrainCrossings.forEach { c ->
                         Row2(if (c.rising) "☀ Réapparaît" else "⛰ Disparaît", "${c.time.hm(zone)}  ${az(c.time)}")
                     }
+                }
+            }
+        }
+        val dayWeather = state.weather.filter { it.time.atZone(zone).toLocalDate() == state.date }
+        if (dayWeather.isNotEmpty()) {
+            item {
+                Section("Météo du jour") {
+                    Header("", "Ciel", "Nuages", "Visib.")
+                    dayWeather.filter { it.time.atZone(zone).hour % 2 == 0 }.forEach { w ->
+                        val fog = WeatherAnalysis.fog(w, state.horizon?.observerElevation, state.groundM)
+                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                            Text(w.time.hm(zone), Modifier.weight(1.3f), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                fog?.kind?.let { "🌫 ${it.label}" } ?: "${WeatherAnalysis.symbol(w.code)} ${WeatherAnalysis.describe(w.code)}",
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                            )
+                            Text("${w.cloudCover.toInt()} %", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                w.visibilityM?.let { if (it >= 10_000) "> 10 km" else if (it >= 1_000) "${(it / 1000).toInt()} km" else "${it.toInt()} m" } ?: "—",
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                    Note("Prévisions Open-Meteo, jusqu'à 16 jours.")
                 }
             }
         }

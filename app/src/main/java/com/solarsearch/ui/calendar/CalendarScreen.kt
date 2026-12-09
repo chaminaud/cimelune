@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,6 +40,7 @@ import androidx.core.content.ContextCompat
 import com.solarsearch.BuildConfig
 import com.solarsearch.core.astro.LunarEvent
 import com.solarsearch.core.astro.LunarSpecial
+import com.solarsearch.core.weather.FogKind
 import com.solarsearch.data.LunarAlerts
 import com.solarsearch.ui.AppState
 import com.solarsearch.ui.common.hm
@@ -56,20 +58,25 @@ fun CalendarScreen(
     state: AppState,
     onPick: (Instant) -> Unit,
     onNotifyChange: (Boolean) -> Unit,
+    onNotifyFogChange: (Boolean) -> Unit,
     onTestNotification: () -> Unit,
 ) {
     val context = LocalContext.current
     var specialOnly by rememberSaveable { mutableStateOf(false) }
+    // Quel interrupteur attend la permission de notifier.
+    var pending by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onNotifyChange(true)
+        if (granted) pending?.invoke(true)
+        pending = null
     }
-    fun enable(on: Boolean) {
+    fun enabler(change: (Boolean) -> Unit): (Boolean) -> Unit = { on ->
         if (on && Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
+            pending = change
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            onNotifyChange(on)
+            change(on)
         }
     }
 
@@ -94,10 +101,64 @@ fun CalendarScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = state.notifyLunar, onCheckedChange = ::enable)
+                        Switch(checked = state.notifyLunar, onCheckedChange = enabler(onNotifyChange))
                     }
                     if (BuildConfig.DEBUG) {
                         TextButton(onClick = onTestNotification) { Text("Notification de test") }
+                    }
+                }
+            }
+        }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Brouillard et mers de nuages", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Matins prévus (6 h – 10 h) sur 16 jours. Notification la veille à 20 h.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = state.notifyFog, onCheckedChange = enabler(onNotifyFogChange))
+                    }
+                    when {
+                        state.weather.isEmpty() -> Text(
+                            "Prévisions indisponibles (hors ligne ?)",
+                            Modifier.padding(top = 8.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        state.weatherEvents.isEmpty() -> Text(
+                            "Aucun matin de brouillard ni de mer de nuages prévu.",
+                            Modifier.padding(top = 8.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        else -> state.weatherEvents.forEach { w ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onPick(w.time) }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(if (w.kind == FogKind.FOG) "🌫" else "☁", fontSize = 24.sp, modifier = Modifier.width(40.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(w.kind.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                    w.layer?.let {
+                                        Text(
+                                            "couche de ${it.bottomM.toInt()} à ${it.topM.toInt()} m",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(w.time.atZone(state.zone).format(DAY), style = MaterialTheme.typography.bodyMedium)
+                                    Text("dès ${w.time.hm(state.zone)}", style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
                     }
                 }
             }

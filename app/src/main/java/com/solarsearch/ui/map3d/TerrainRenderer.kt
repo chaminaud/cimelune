@@ -24,6 +24,15 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
     /** 1 en plein jour, 0 la nuit (transition pendant le crépuscule). */
     @Volatile var daylight = 1f
 
+    /** Nappe de brouillard ou de mer de nuages : altitude de son sommet (km, repère de la scène), ou null. */
+    @Volatile var fogLayerY: Float? = null
+
+    /** Demi-largeur de la nappe (km). */
+    @Volatile var fogExtent = 5f
+
+    /** Brouillard autour de l'observateur : visibilité (km), ou 0 s'il n'y en a pas. */
+    @Volatile var fogVisibilityKm = 0f
+
     private var width = 1
     private var height = 1
     private var terrainProgram = 0
@@ -35,9 +44,15 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
     private var hasTexture = false
     private var overlay: OverlayGeometry? = null
 
-    fun setGeometry(g: TerrainGeometry) = pendingGeometry.set(g)
-    fun setTexture(b: Bitmap) = pendingTexture.set(b)
-    fun setLight(l: FloatArray) = pendingLight.set(l)
+    // Dernières données reçues : à renvoyer si le contexte OpenGL est recréé
+    // (écran verrouillé, appli en arrière-plan), car le GPU les a alors perdues.
+    @Volatile private var lastGeometry: TerrainGeometry? = null
+    @Volatile private var lastTexture: Bitmap? = null
+    @Volatile private var lastLight: FloatArray? = null
+
+    fun setGeometry(g: TerrainGeometry) { lastGeometry = g; pendingGeometry.set(g) }
+    fun setTexture(b: Bitmap) { lastTexture = b; pendingTexture.set(b) }
+    fun setLight(l: FloatArray) { lastLight = l; pendingLight.set(l) }
     fun setOverlay(o: OverlayGeometry) = pendingOverlay.set(o)
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -50,9 +65,13 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glEnable(GLES30.GL_BLEND)
         GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        // Contexte recréé : tout renvoyer.
+        // Nouveau contexte : les tampons et la texture précédents n'existent plus, on renvoie tout.
         indexCount = 0
+        vertexCount = 0
         hasTexture = false
+        lastGeometry?.let { pendingGeometry.compareAndSet(null, it) }
+        lastTexture?.let { pendingTexture.compareAndSet(null, it) }
+        lastLight?.let { pendingLight.compareAndSet(null, it) }
     }
 
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
@@ -64,11 +83,17 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
     override fun onDrawFrame(gl: GL10?) {
         upload()
         val day = daylight
-        GLES30.glClearColor(0.05f + 0.50f * day, 0.07f + 0.65f * day, 0.15f + 0.75f * day, 1f)
+        val fog = fogColor()
+        if (fogVisibilityKm > 0f) {
+            GLES30.glClearColor(fog[0], fog[1], fog[2], 1f)
+        } else {
+            GLES30.glClearColor(0.05f + 0.50f * day, 0.07f + 0.65f * day, 0.15f + 0.75f * day, 1f)
+        }
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
         val mvp = camera.viewProjection(width, height)
         if (indexCount > 0 && hasTexture) drawTerrain(mvp)
         overlay?.let { drawOverlay(it, mvp) }
+        fogLayerY?.let { drawFogLayer(it, mvp) }
     }
 
     private fun upload() {
@@ -113,6 +138,11 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
         val s = sunDirection
         GLES30.glUniform3f(GLES30.glGetUniformLocation(p, "uSun"), s[0], s[1], s[2])
         GLES30.glUniform1f(GLES30.glGetUniformLocation(p, "uDay"), daylight)
+        val e = camera.eye
+        val fog = fogColor()
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(p, "uEye"), e[0], e[1], e[2])
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(p, "uFogKm"), fogVisibilityKm)
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(p, "uFogColor"), fog[0], fog[1], fog[2])
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(p, "uTex"), 0)
@@ -125,6 +155,31 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
         for (name in listOf("aPos", "aNormal", "aUV", "aLight")) {
             GLES30.glDisableVertexAttribArray(GLES30.glGetAttribLocation(p, name))
         }
+    }
+
+    private fun fogColor(): FloatArray {
+        val k = 0.25f + 0.7f * daylight
+        return floatArrayOf(0.88f * k, 0.90f * k, 0.93f * k)
+    }
+
+    /** Nappe horizontale translucide : le relief qui la dépasse reste visible (test de profondeur). */
+    private fun drawFogLayer(y: Float, mvp: FloatArray) {
+        val r = fogExtent
+        val quad = floats(floatArrayOf(-r, y, -r, r, y, -r, -r, y, r, r, y, r))
+        val p = overlayProgram
+        GLES30.glUseProgram(p)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(p, "uMVP"), 1, false, mvp, 0)
+        val loc = GLES30.glGetAttribLocation(p, "aPos")
+        GLES30.glEnableVertexAttribArray(loc)
+        GLES30.glVertexAttribPointer(loc, 3, GLES30.GL_FLOAT, false, 0, quad)
+        val c = fogColor()
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(p, "uColor"), c[0], c[1], c[2], 0.88f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(p, "uRound"), 0f)
+        GLES30.glDepthMask(false)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDepthMask(true)
+        GLES30.glDisableVertexAttribArray(loc)
     }
 
     private fun attribute(program: Int, name: String, buffer: Int, size: Int) {
@@ -145,6 +200,14 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
         val colorLoc = GLES30.glGetUniformLocation(p, "uColor")
         val sizeLoc = GLES30.glGetUniformLocation(p, "uSize")
         val roundLoc = GLES30.glGetUniformLocation(p, "uRound")
+        o.skirt?.let { k ->
+            // Silhouette du relief lointain, teintée selon la lumière du jour.
+            val day = daylight
+            GLES30.glVertexAttribPointer(loc, 3, GLES30.GL_FLOAT, false, 0, k.points)
+            GLES30.glUniform4f(colorLoc, k.color[0] * (0.35f + 0.65f * day), k.color[1] * (0.35f + 0.65f * day), k.color[2] * (0.4f + 0.6f * day), 1f)
+            GLES30.glUniform1f(roundLoc, 0f)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, k.count)
+        }
         GLES30.glLineWidth(3f)
         for (l in o.lines) {
             GLES30.glVertexAttribPointer(loc, 3, GLES30.GL_FLOAT, false, 0, l.points)
@@ -187,11 +250,14 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
             attribute vec3 aNormal;
             attribute vec2 aUV;
             attribute float aLight;
+            uniform vec3 uEye;
             varying vec2 vUV;
             varying vec3 vNormal;
             varying float vLight;
+            varying float vDist;
             void main() {
                 gl_Position = uMVP * vec4(aPos, 1.0);
+                vDist = distance(aPos, uEye);
                 vUV = aUV;
                 vNormal = aNormal;
                 vLight = aLight;
@@ -202,15 +268,23 @@ class TerrainRenderer(private val camera: OrbitCamera) : GLSurfaceView.Renderer 
             uniform sampler2D uTex;
             uniform vec3 uSun;
             uniform float uDay;
+            uniform float uFogKm;
+            uniform vec3 uFogColor;
             varying vec2 vUV;
             varying vec3 vNormal;
             varying float vLight;
+            varying float vDist;
             void main() {
                 vec3 base = texture2D(uTex, vUV).rgb;
                 float diffuse = max(dot(normalize(vNormal), uSun), 0.0) * vLight;
                 float ambient = mix(0.22, 0.42, uDay);
                 vec3 c = base * (ambient + 0.85 * diffuse * uDay);
                 c = mix(c * vec3(0.55, 0.62, 0.9), c, uDay);
+                if (uFogKm > 0.0) {
+                    // Brouillard : contraste divisé par ~20 à la distance de visibilité (loi de Koschmieder).
+                    float f = 1.0 - exp(-3.0 * vDist / uFogKm);
+                    c = mix(c, uFogColor, f);
+                }
                 gl_FragColor = vec4(c, 1.0);
             }
         """

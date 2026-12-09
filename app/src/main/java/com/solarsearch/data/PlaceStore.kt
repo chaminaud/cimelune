@@ -25,6 +25,14 @@ class PlaceStore(private val context: Context) {
         context.dataStore.edit { it[zoneKey] = zone.id }
     }
 
+    private val fogKey = booleanPreferencesKey("notifyFog")
+
+    suspend fun notifyFog(): Boolean = context.dataStore.data.first()[fogKey] ?: false
+
+    suspend fun setNotifyFog(enabled: Boolean) {
+        context.dataStore.edit { it[fogKey] = enabled }
+    }
+
     suspend fun notifyLunar(): Boolean = context.dataStore.data.first()[notifyKey] ?: false
 
     suspend fun setNotifyLunar(enabled: Boolean) {

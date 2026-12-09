@@ -93,6 +93,7 @@ fun AppRoot(vm: AppViewModel, openCalendar: Int = 0) {
                     state = state,
                     onPick = { vm.goTo(it); tab = Tab.HORIZON.ordinal },
                     onNotifyChange = vm::setNotifyLunar,
+                    onNotifyFogChange = vm::setNotifyFog,
                     onTestNotification = vm::testNotification,
                 )
             }

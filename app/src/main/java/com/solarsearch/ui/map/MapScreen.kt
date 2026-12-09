@@ -98,6 +98,8 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
     var shadowHeight by rememberSaveable { mutableStateOf(10.0) }
     var shadowMenu by remember { mutableStateOf(false) }
     var is3D by rememberSaveable { mutableStateOf(false) }
+    var showSunPath by rememberSaveable { mutableStateOf(true) }
+    var showMoonPath by rememberSaveable { mutableStateOf(true) }
     var mapStyle by rememberSaveable { mutableStateOf(MapStyle.PLAN) }
     var exaggeration by rememberSaveable { mutableStateOf(1.5f) }
     // Par défaut, la caméra regarde vers l'équateur : la course du soleil se déploie devant elle.
@@ -175,7 +177,13 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         if (is3D) {
-            Map3DView(state, camera, mapStyle, exaggeration, followCompass, Modifier.fillMaxSize())
+            Map3DView(
+                state, camera, mapStyle, exaggeration, followCompass,
+                showSunPath = showSunPath,
+                showMoonPath = showMoonPath,
+                onPointSelected = { lat, lon -> onPoint(lat, lon) },
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             AndroidView(
                 factory = { mapView },
@@ -183,6 +191,8 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
                 update = {
                     sunOverlay.state = state
                     sunOverlay.shadowHeight = shadowHeight
+                    sunOverlay.showSunPath = showSunPath
+                    sunOverlay.showMoonPath = showMoonPath
                     it.invalidate()
                 },
             )
@@ -196,14 +206,40 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
                 FilterChip(colors = mapChipColors(),selected = !is3D, onClick = { is3D = false }, label = { Text("2D") })
                 FilterChip(colors = mapChipColors(),selected = is3D, onClick = { is3D = true }, label = { Text("3D") })
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                FilterChip(
+                    colors = mapChipColors(),
+                    selected = showSunPath,
+                    onClick = { showSunPath = !showSunPath },
+                    label = { Text("☀ Soleil") },
+                )
+                FilterChip(
+                    colors = mapChipColors(),
+                    selected = showMoonPath,
+                    onClick = { showMoonPath = !showMoonPath },
+                    label = { Text("☾ Lune") },
+                )
+            }
             if (is3D) {
+                FilterChip(
+                    colors = mapChipColors(),
+                    selected = camera.pov,
+                    onClick = {
+                        camera.pov = !camera.pov
+                        if (camera.pov) {
+                            camera.lookUp = 5f
+                            camera.fov = 60f
+                        }
+                    },
+                    label = { Text("👁 Vue sur place") },
+                )
                 FilterChip(
                     colors = mapChipColors(),
                     selected = mapStyle == MapStyle.TOPO,
                     onClick = { mapStyle = if (mapStyle == MapStyle.PLAN) MapStyle.TOPO else MapStyle.PLAN },
                     label = { Text("Carte : ${mapStyle.label}") },
                 )
-                FilterChip(
+                if (!camera.pov) FilterChip(
                     colors = mapChipColors(),
                     selected = exaggeration > 1f,
                     onClick = { exaggeration = EXAGGERATIONS[(EXAGGERATIONS.indexOf(exaggeration) + 1) % EXAGGERATIONS.size] },
@@ -263,8 +299,14 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
             tonalElevation = 3.dp,
         ) {
             Text(
-                if (is3D) buildString {
+                if (is3D && camera.pov) buildString {
+                    append("Vue depuis le lieu, à hauteur d'homme\n")
+                    append("Glisser : regarder autour · Pincer : zoomer\n")
+                    append("Appui long : se placer sur un autre point")
+                    if (followCompass) append("\nBoussole : la vue suit votre orientation")
+                } else if (is3D) buildString {
                     append("Glisser : tourner et incliner · Pincer : zoomer\n")
+                    append("Appui long : choisir le lieu\n")
                     append("Points jaunes : soleil · points blancs : lune\n")
                     append("Zones sombres : à l'ombre du relief")
                     if (followCompass) append("\nBoussole : la vue suit votre orientation")
@@ -340,6 +382,8 @@ private fun formatMeters(m: Double): String =
 private class SunOverlay(private val onOrientation: (Float) -> Unit) : Overlay() {
     var state: AppState? = null
     var shadowHeight: Double = 0.0
+    var showSunPath = true
+    var showMoonPath = true
 
     private var lastOrientation = Float.NaN
     private val point = Point()
@@ -435,7 +479,7 @@ private class SunOverlay(private val onOrientation: (Float) -> Unit) : Overlay()
         var run: Path? = null
         var runVisible = false
         var last: Pair<Float, Float>? = null
-        for (p in s.moonPath) {
+        for (p in if (showMoonPath) s.moonPath else emptyList()) {
             val el = p.position.apparentElevation
             if (el < 0) {
                 run = null
@@ -467,7 +511,7 @@ private class SunOverlay(private val onOrientation: (Float) -> Unit) : Overlay()
 
         // Trajectoire du soleil, en projection polaire : centre = zénith, bord = horizon.
         var prev: Pair<Float, Float>? = null
-        for (p in s.dayPath) {
+        for (p in if (showSunPath) s.dayPath else emptyList()) {
             val el = p.position.apparentElevation
             if (el < 0) {
                 prev = null

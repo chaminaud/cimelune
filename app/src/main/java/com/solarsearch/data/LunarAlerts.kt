@@ -121,20 +121,27 @@ object LunarAlerts {
         return "${e.kind.phase.symbol} ${main.ifEmpty { e.kind.label }}"
     }
 
-    fun ensureChannel(context: Context) {
+    fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "Événements lunaires", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Super lunes, lunes de sang, éclipses, lunes bleues"
             }
         )
+        manager.createNotificationChannel(
+            NotificationChannel(WEATHER_CHANNEL, "Brouillard et mers de nuages", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Matins de brouillard ou de mer de nuages prévus au lieu choisi"
+            }
+        )
     }
 
-    fun notify(context: Context, id: String, title: String, text: String) {
+    const val WEATHER_CHANNEL = "weather_events"
+
+    fun notify(context: Context, id: String, title: String, text: String, channel: String = CHANNEL) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
-        ensureChannel(context)
+        ensureChannels(context)
         val open = PendingIntent.getActivity(
             context,
             0,
@@ -143,7 +150,7 @@ object LunarAlerts {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_tab_calendar)
             .setContentTitle(title)
             .setContentText(text)
@@ -159,7 +166,10 @@ class LunarAlertWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         val title = inputData.getString("title") ?: return Result.success()
         val text = inputData.getString("text") ?: ""
-        LunarAlerts.notify(applicationContext, inputData.getString("id") ?: title, title, text)
+        LunarAlerts.notify(
+            applicationContext, inputData.getString("id") ?: title, title, text,
+            inputData.getString("channel") ?: "lunar_events",
+        )
         return Result.success()
     }
 }

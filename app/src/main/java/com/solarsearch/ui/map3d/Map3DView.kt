@@ -2,6 +2,7 @@ package com.solarsearch.ui.map3d
 
 import android.opengl.GLSurfaceView
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.solarsearch.core.terrain.TerrainMesh
+import com.solarsearch.core.weather.FogKind
 import com.solarsearch.data.MapImage
 import com.solarsearch.data.MapStyle
 import com.solarsearch.data.MapTileRepository
@@ -66,8 +68,13 @@ fun Map3DView(
     style: MapStyle,
     exaggeration: Float,
     followCompass: Boolean,
+    showSunPath: Boolean = true,
+    showMoonPath: Boolean = true,
+    onPointSelected: (Double, Double) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
+    // En vue sur place, le relief est à l'échelle réelle : sinon les angles vus depuis le sol seraient faux.
+    val relief = if (camera.pov) 1f else exaggeration
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current.density
@@ -77,7 +84,8 @@ fun Map3DView(
     val glView = remember {
         GLSurfaceView(context).apply {
             setEGLContextClientVersion(3)
-            setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+            setEGLConfigChooser(8, 8, 8, 8, 24, 0)
+            preserveEGLContextOnPause = true
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
         }
@@ -132,21 +140,21 @@ fun Map3DView(
     }
 
     // Géométrie (dépend de l'exagération du relief).
-    LaunchedEffect(mesh, image, exaggeration) {
+    LaunchedEffect(mesh, image, relief) {
         val m = mesh ?: return@LaunchedEffect
         val base = m.centerHeight
-        camera.groundAt = { x, z -> ((m.heightAt(x * 1000.0, -z * 1000.0) - base) * exaggeration / 1000).toFloat() }
+        camera.groundAt = { x, z -> ((m.heightAt(x * 1000.0, -z * 1000.0) - base) * relief / 1000).toFloat() }
         val img = image ?: return@LaunchedEffect
-        renderer.setGeometry(withContext(Dispatchers.Default) { TerrainGeometry.build(m, img, exaggeration) })
+        renderer.setGeometry(withContext(Dispatchers.Default) { TerrainGeometry.build(m, img, relief) })
         glView.requestRender()
     }
 
     // Éclairage : recalculé à chaque changement d'heure, en sautant les étapes intermédiaires pendant l'animation.
     val sunState = rememberUpdatedState(state.sun)
-    LaunchedEffect(mesh, exaggeration) {
+    LaunchedEffect(mesh, relief) {
         val m = mesh ?: return@LaunchedEffect
         snapshotFlow { sunState.value }.conflate().collect { sun ->
-            val light = withContext(Dispatchers.Default) { m.sunlight(sun.azimuth, sun.apparentElevation, exaggeration) }
+            val light = withContext(Dispatchers.Default) { m.sunlight(sun.azimuth, sun.apparentElevation, relief) }
             renderer.sunDirection = SceneSpace.direction(sun.azimuth, sun.apparentElevation)
             renderer.daylight = ((sun.apparentElevation + 6) / 9).toFloat().coerceIn(0f, 1f)
             renderer.setLight(light)
@@ -154,16 +162,49 @@ fun Map3DView(
         }
     }
 
-    LaunchedEffect(state.dayPath, state.moonPath) {
-        renderer.setOverlay(withContext(Dispatchers.Default) { OverlayGeometry.build(state.dayPath, state.moonPath, density) })
+    LaunchedEffect(state.dayPath, state.moonPath, showSunPath, showMoonPath, camera.pov, state.horizon) {
+        val sunPath = if (showSunPath) state.dayPath else emptyList()
+        val moonPath = if (showMoonPath) state.moonPath else emptyList()
+        val pov = camera.pov
+        renderer.setOverlay(withContext(Dispatchers.Default) {
+            OverlayGeometry.build(
+                sunPath, moonPath, density,
+                domeKm = camera.domeRadius,
+                horizon = if (pov) state.horizon else null,
+                eyeKm = OrbitCamera.EYE_KM,
+            )
+        })
+        glView.requestRender()
+    }
+
+    // Brouillard et mer de nuages à l'heure choisie.
+    val fog = state.fogNow
+    LaunchedEffect(fog, mesh, relief, camera.pov) {
+        val m = mesh
+        if (fog == null || m == null) {
+            renderer.fogLayerY = null
+            renderer.fogVisibilityKm = 0f
+        } else {
+            val base = m.centerHeight
+            val top = fog.layer?.topM ?: (base + 150.0)
+            renderer.fogLayerY = ((top - base) * relief / 1000).toFloat()
+            renderer.fogExtent = (HALF_EXTENT_M / 1000).toFloat()
+            // Dans le brouillard, vue sur place : voile selon la visibilité ; la nappe est alors au-dessus de nous.
+            renderer.fogVisibilityKm = if (fog.kind == FogKind.FOG && camera.pov) {
+                ((fog.visibilityM ?: 300.0).coerceIn(50.0, 2_000.0) / 1000).toFloat()
+            } else 0f
+        }
         glView.requestRender()
     }
 
     LaunchedEffect(Unit) {
-        snapshotFlow { Triple(camera.azimuth, camera.pitch, camera.distance) }.collect { glView.requestRender() }
+        snapshotFlow { listOf(camera.azimuth, camera.pitch, camera.distance, camera.lookUp, camera.fov, if (camera.pov) 1f else 0f) }
+            .collect { glView.requestRender() }
     }
 
     val follow by rememberUpdatedState(followCompass)
+    val onPoint by rememberUpdatedState(onPointSelected)
+    val meshState = rememberUpdatedState(mesh)
     val textMeasurer = rememberTextMeasurer()
 
     Box(modifier) {
@@ -173,15 +214,31 @@ fun Map3DView(
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTransformGestures { _, pan, zoom, rotation ->
-                        if (!follow) camera.azimuth = ((camera.azimuth - pan.x * 0.25f - rotation) % 360 + 360) % 360
-                        camera.pitch = (camera.pitch + pan.y * 0.15f).coerceIn(5f, 89f)
-                        camera.distance = (camera.distance / zoom).coerceIn(1.5f, 20f)
+                        if (camera.pov) {
+                            // Regarder autour de soi : le paysage suit le doigt.
+                            val degPerPx = camera.fov / size.height
+                            if (!follow) camera.azimuth = ((camera.azimuth - pan.x * degPerPx - rotation) % 360 + 360) % 360
+                            camera.lookUp = (camera.lookUp + pan.y * degPerPx).coerceIn(-60f, 75f)
+                            camera.fov = (camera.fov / zoom).coerceIn(15f, 100f)
+                        } else {
+                            if (!follow) camera.azimuth = ((camera.azimuth - pan.x * 0.25f - rotation) % 360 + 360) % 360
+                            camera.pitch = (camera.pitch + pan.y * 0.15f).coerceIn(5f, 89f)
+                            camera.distance = (camera.distance / zoom).coerceIn(1.5f, 20f)
+                        }
                     }
+                }
+                .pointerInput(Unit) {
+                    detectTapGestures(onLongPress = { at ->
+                        val m = meshState.value ?: return@detectTapGestures
+                        camera.pickGround(at.x, at.y, size.width, size.height, (HALF_EXTENT_M / 1000).toFloat())?.let { (x, z) ->
+                            onPoint(m.latOf(-z * 1000.0), m.lonOf(x * 1000.0))
+                        }
+                    })
                 }
         ) {
             if (mesh == null) return@Canvas
             val mvp = camera.viewProjection(size.width.toInt(), size.height.toInt())
-            val dome = OverlayGeometry.DOME_KM
+            val dome = camera.domeRadius
             fun at(az: Double, el: Double): Offset? =
                 camera.project(SceneSpace.direction(az, el).map { it * dome }.toFloatArray(), mvp, size.width, size.height)
 
@@ -202,7 +259,7 @@ fun Map3DView(
                 color = Color.White, fontSize = 12.sp,
                 shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f),
             )
-            for (p in state.dayPath) {
+            for (p in if (showSunPath) state.dayPath else emptyList()) {
                 val local = p.time.atZone(state.zone)
                 if (local.minute != 0 || p.position.apparentElevation < 1) continue
                 val pos = at(p.position.azimuth, p.position.apparentElevation) ?: continue

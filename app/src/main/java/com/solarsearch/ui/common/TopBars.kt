@@ -28,6 +28,8 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import android.widget.Toast
 import androidx.compose.ui.platform.LocalContext
+import com.solarsearch.core.weather.FogKind
+import com.solarsearch.core.weather.WeatherAnalysis
 import com.solarsearch.data.PlaceExport
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -292,6 +294,35 @@ fun DateTimeBar(state: AppState, vm: AppViewModel) {
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
+                }
+                state.weatherNow?.let { w ->
+                    val fog = state.fogNow
+                    // Le soleil géométriquement visible peut être caché par le brouillard ou une couverture épaisse.
+                    val veiled = sun.apparentElevation > -0.833 && visible &&
+                        (fog?.kind == FogKind.FOG || w.cloudCover >= 85)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            buildString {
+                                append("${WeatherAnalysis.symbol(w.code)} ${WeatherAnalysis.describe(w.code)}")
+                                append(" · nuages ${w.cloudCover.toInt()} %")
+                                fog?.let { f ->
+                                    append(" · ${f.kind.label}")
+                                    f.layer?.let { l -> append(if (f.kind == FogKind.SEA_OF_CLOUDS) " sous ${l.topM.toInt()} m" else "") }
+                                }
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (veiled) {
+                            Text(
+                                "soleil voilé",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
                 }
             }
         }

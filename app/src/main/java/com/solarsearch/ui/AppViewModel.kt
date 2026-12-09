@@ -17,7 +17,13 @@ import com.solarsearch.core.astro.SunPath
 import com.solarsearch.core.astro.SunPosition
 import com.solarsearch.core.terrain.HorizonProfile
 import com.solarsearch.data.LocationRepository
+import com.solarsearch.core.weather.FogInfo
+import com.solarsearch.core.weather.WeatherAnalysis
+import com.solarsearch.core.weather.WeatherEvent
+import com.solarsearch.core.weather.WeatherHour
 import com.solarsearch.data.LunarAlerts
+import com.solarsearch.data.WeatherAlerts
+import com.solarsearch.data.WeatherRepository
 import com.solarsearch.data.Place
 import com.solarsearch.data.PlaceStore
 import com.solarsearch.data.TerrainRepository
@@ -63,6 +69,13 @@ data class AppState(
     /** Phases et lunes remarquables sur 12 mois à partir du mois choisi. */
     val lunarEvents: List<LunarEvent> = emptyList(),
     val notifyLunar: Boolean = false,
+    /** Prévisions horaires (16 jours) au lieu ; vide hors ligne. */
+    val weather: List<WeatherHour> = emptyList(),
+    /** Point le plus bas du relief alentour (fond de vallée), pour situer les couches nuageuses. */
+    val groundM: Double? = null,
+    /** Matins de brouillard ou de mer de nuages prévus. */
+    val weatherEvents: List<WeatherEvent> = emptyList(),
+    val notifyFog: Boolean = false,
     val searchResults: List<Place> = emptyList(),
     val searching: Boolean = false,
     val message: String? = null,
@@ -77,6 +90,12 @@ data class AppState(
 
     val moon: MoonPosition
         get() = LunarPosition.compute(instant.toEpochMilli(), place.lat, place.lon)
+
+    /** Prévision à l'heure choisie, si elle est dans la période couverte. */
+    val weatherNow: WeatherHour? get() = WeatherAnalysis.at(weather, instant)
+
+    /** Brouillard ou mer de nuages à l'heure choisie. */
+    val fogNow: FogInfo? get() = weatherNow?.let { WeatherAnalysis.fog(it, horizon?.observerElevation, groundM) }
 
     /** Hauteur du relief dans la direction donnée (0 si le relief n'est pas encore chargé). */
     fun horizonAt(azimuth: Double): Double = horizon?.at(azimuth) ?: 0.0
@@ -95,6 +114,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val zoneRepo = TimeZoneRepository()
     private val locationRepo = LocationRepository(application)
     private val placeStore = PlaceStore(application)
+    private val weatherRepo = WeatherRepository()
 
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state.asStateFlow()
@@ -105,7 +125,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            _state.update { it.copy(notifyLunar = placeStore.notifyLunar()) }
+            _state.update { it.copy(notifyLunar = placeStore.notifyLunar(), notifyFog = placeStore.notifyFog()) }
             val place = placeStore.load() ?: AppState.DEFAULT_PLACE
             applyPlace(place, resetToNow = true)
         }
@@ -173,6 +193,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         placeStore.saveZone(zone)
         recompute()
         loadTerrain(place)
+        loadWeather(place)
     }
 
     private fun loadTerrain(place: Place) {
@@ -187,6 +208,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 recompute()
                 rescheduleAlerts()
+                _state.update { it.copy(groundM = terrainRepo.lowestAround(place.lat, place.lon)) }
+                updateWeatherEvents()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -215,6 +238,40 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             e?.let { "Test : ${LunarAlerts.title(it)}" } ?: "Test SolarSearch",
             "Les notifications des lunes remarquables fonctionnent.",
         )
+    }
+
+    // ---- Météo ----
+
+    private var weatherJob: Job? = null
+
+    private fun loadWeather(place: Place) {
+        weatherJob?.cancel()
+        _state.update { it.copy(weather = emptyList(), weatherEvents = emptyList(), groundM = null) }
+        weatherJob = viewModelScope.launch {
+            val hours = runCatching { weatherRepo.forecast(place.lat, place.lon) }.getOrNull() ?: return@launch
+            _state.update { if (it.place == place) it.copy(weather = hours) else it }
+            updateWeatherEvents()
+        }
+    }
+
+    private fun updateWeatherEvents() {
+        val s = _state.value
+        val events = WeatherAnalysis.mornings(s.weather, s.horizon?.observerElevation, s.zone, s.groundM)
+        _state.update { if (it.place == s.place) it.copy(weatherEvents = events) else it }
+        if (s.notifyFog) WeatherAlerts.schedule(getApplication(), events, s.place, s.zone)
+    }
+
+    fun setNotifyFog(enabled: Boolean) {
+        _state.update { it.copy(notifyFog = enabled) }
+        viewModelScope.launch {
+            placeStore.setNotifyFog(enabled)
+            if (enabled) {
+                WeatherAlerts.enablePeriodicCheck(getApplication())
+                updateWeatherEvents()
+            } else {
+                WeatherAlerts.cancel(getApplication())
+            }
+        }
     }
 
     private fun rescheduleAlerts() {

@@ -3,9 +3,11 @@ package com.solarsearch.ui.map3d
 import android.opengl.Matrix
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.solarsearch.core.astro.PathPoint
+import com.solarsearch.core.terrain.HorizonProfile
 import com.solarsearch.core.terrain.TerrainMesh
 import com.solarsearch.data.MapImage
 import java.nio.ByteBuffer
@@ -34,32 +36,59 @@ object SceneSpace {
     }
 }
 
-/** Caméra en orbite autour du lieu. Les champs sont des états Compose : l'interface se redessine quand ils changent. */
+/**
+ * Caméra de la vue 3D, en orbite autour du lieu ou, en mode [pov], à hauteur d'homme sur le lieu.
+ * Les champs sont des états Compose : l'interface se redessine quand ils changent.
+ */
 class OrbitCamera {
     /** Direction regardée (degrés, 0 = nord). */
     var azimuth by mutableFloatStateOf(0f)
 
-    /** Inclinaison au-dessus de l'horizontale (degrés). */
+    /** Orbite : inclinaison au-dessus de l'horizontale (degrés, regard vers le bas). */
     var pitch by mutableFloatStateOf(30f)
 
-    /** Distance au lieu (km). */
+    /** Orbite : distance au lieu (km). */
     var distance by mutableFloatStateOf(7f)
+
+    /** Point de vue à hauteur d'homme sur le lieu. */
+    var pov by mutableStateOf(false)
+
+    /** Vue sur place : hauteur du regard (degrés, positif vers le haut) et champ de vision vertical. */
+    var lookUp by mutableFloatStateOf(5f)
+    var fov by mutableFloatStateOf(60f)
+
+    /** Position de l'œil au dernier calcul de [viewProjection] (km, repère de la scène). */
+    @Volatile var eye = floatArrayOf(0f, 0f, 0f)
+        private set
 
     /** Hauteur du sol (km, repère de la scène) sous un point (x, z) ; null tant que le relief n'est pas chargé. */
     @Volatile var groundAt: ((Float, Float) -> Float)? = null
 
+    /** Rayon du dôme céleste : au-delà de tout relief en vue sur place, pour que les montagnes le masquent. */
+    val domeRadius: Float get() = if (pov) POV_DOME_KM else ORBIT_DOME_KM
+
     fun viewProjection(width: Int, height: Int): FloatArray {
-        val f = SceneSpace.direction(azimuth.toDouble(), -pitch.toDouble())
-        val d = distance
-        val ex = -f[0] * d
-        val ez = -f[2] * d
-        var ey = -f[1] * d
-        // En montagne, une caméra rasante passerait sous le relief : on la garde 100 m au-dessus du sol.
-        groundAt?.let { ground -> ey = maxOf(ey, ground(ex, ez) + 0.1f) }
         val view = FloatArray(16)
-        Matrix.setLookAtM(view, 0, ex, ey, ez, 0f, 0f, 0f, 0f, 1f, 0f)
         val proj = FloatArray(16)
-        Matrix.perspectiveM(proj, 0, 45f, width.toFloat() / height.coerceAtLeast(1), d / 50f, d * 4f + 30f)
+        val aspect = width.toFloat() / height.coerceAtLeast(1)
+        if (pov) {
+            val eyeY = (groundAt?.invoke(0f, 0f) ?: 0f) + EYE_KM
+            val f = SceneSpace.direction(azimuth.toDouble(), lookUp.toDouble())
+            Matrix.setLookAtM(view, 0, 0f, eyeY, 0f, f[0], eyeY + f[1], f[2], 0f, 1f, 0f)
+            eye = floatArrayOf(0f, eyeY, 0f)
+            Matrix.perspectiveM(proj, 0, fov, aspect, 0.002f, POV_DOME_KM * 1.5f)
+        } else {
+            val f = SceneSpace.direction(azimuth.toDouble(), -pitch.toDouble())
+            val d = distance
+            val ex = -f[0] * d
+            val ez = -f[2] * d
+            var ey = -f[1] * d
+            // En montagne, une caméra rasante passerait sous le relief : on la garde 100 m au-dessus du sol.
+            groundAt?.let { ground -> ey = maxOf(ey, ground(ex, ez) + 0.1f) }
+            Matrix.setLookAtM(view, 0, ex, ey, ez, 0f, 0f, 0f, 0f, 1f, 0f)
+            eye = floatArrayOf(ex, ey, ez)
+            Matrix.perspectiveM(proj, 0, 45f, aspect, d / 50f, d * 4f + 30f)
+        }
         val out = FloatArray(16)
         Matrix.multiplyMM(out, 0, proj, 0, view, 0)
         return out
@@ -69,8 +98,50 @@ class OrbitCamera {
     fun project(p: FloatArray, mvp: FloatArray, width: Float, height: Float): Offset? {
         val v = FloatArray(4)
         Matrix.multiplyMV(v, 0, mvp, 0, floatArrayOf(p[0], p[1], p[2], 1f), 0)
-        if (v[3] <= 0.01f) return null
+        if (v[3] <= 0.0001f) return null
         return Offset((v[0] / v[3] + 1) / 2 * width, (1 - v[1] / v[3]) / 2 * height)
+    }
+
+    /**
+     * Point du relief visé par le pixel ([x], [y]) : marche le long du rayon de vue jusqu'à passer sous le sol.
+     * Renvoie (x, z) en km dans le repère de la scène, ou null si le rayon part dans le ciel.
+     */
+    fun pickGround(x: Float, y: Float, width: Int, height: Int, maxKm: Float): Pair<Float, Float>? {
+        val ground = groundAt ?: return null
+        val inv = FloatArray(16)
+        if (!Matrix.invertM(inv, 0, viewProjection(width, height), 0)) return null
+        fun unproject(depth: Float): FloatArray {
+            val ndc = floatArrayOf(x / width * 2 - 1, 1 - y / height * 2, depth, 1f)
+            val w = FloatArray(4)
+            Matrix.multiplyMV(w, 0, inv, 0, ndc, 0)
+            return floatArrayOf(w[0] / w[3], w[1] / w[3], w[2] / w[3])
+        }
+        val a = unproject(-1f)
+        val b = unproject(1f)
+        val dir = FloatArray(3) { b[it] - a[it] }
+        val len = kotlin.math.sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2])
+        for (i in 0..2) dir[i] /= len
+        var t = 0f
+        val step = 0.01f
+        while (t < 60f) {
+            val px = a[0] + dir[0] * t
+            val py = a[1] + dir[1] * t
+            val pz = a[2] + dir[2] * t
+            if (kotlin.math.abs(px) > maxKm || kotlin.math.abs(pz) > maxKm) {
+                if (t > 1f && (kotlin.math.abs(px) > maxKm * 2 || kotlin.math.abs(pz) > maxKm * 2)) return null
+            } else if (py <= ground(px, pz)) {
+                return px to pz
+            }
+            t += step * (1 + t / 2)
+        }
+        return null
+    }
+
+    companion object {
+        const val ORBIT_DOME_KM = 3f
+        const val POV_DOME_KM = 40f
+        /** Hauteur des yeux au-dessus du sol (km). */
+        const val EYE_KM = 0.002f
     }
 }
 
@@ -122,19 +193,29 @@ class TerrainGeometry(
 }
 
 /** Points et segments superposés au relief (courses du soleil et de la lune, repères). */
-class OverlayGeometry(val dots: List<Dots>, val lines: List<Lines>) {
+class OverlayGeometry(val dots: List<Dots>, val lines: List<Lines>, val skirt: Strip? = null) {
     class Dots(val points: FloatBuffer, val count: Int, val color: FloatArray, val size: Float)
     class Lines(val points: FloatBuffer, val count: Int, val color: FloatArray)
+    class Strip(val points: FloatBuffer, val count: Int, val color: FloatArray)
 
     companion object {
-        /** Rayon du dôme céleste dessiné autour du lieu (km). */
-        const val DOME_KM = 3f
+        /** Distance (km) à laquelle on dresse la silhouette du relief lointain, au-delà de la grille 3D. */
+        const val SKIRT_KM = 7.5f
 
+        /**
+         * @param domeKm rayon du dôme céleste.
+         * @param horizon si non nul (vue sur place), silhouette du relief lointain d'après le profil d'horizon,
+         *   dressée à [SKIRT_KM] et vue depuis [eyeKm] au-dessus du lieu.
+         */
         fun build(
             sunPath: List<PathPoint>,
             moonPath: List<PathPoint>,
             density: Float,
+            domeKm: Float = OrbitCamera.ORBIT_DOME_KM,
+            horizon: HorizonProfile? = null,
+            eyeKm: Float = 0f,
         ): OverlayGeometry {
+            val DOME_KM = domeKm
             fun domePoints(path: List<PathPoint>, stepDeg: Double): FloatArray {
                 val out = ArrayList<Float>()
                 for (k in 0 until path.size - 1) {
@@ -161,15 +242,27 @@ class OverlayGeometry(val dots: List<Dots>, val lines: List<Lines>) {
                 for (i in 0..360) SceneSpace.direction(i.toDouble(), 0.0).forEachIndexed { c, v -> r[i * 3 + c] = v * DOME_KM }
             }
             val pin = floatArrayOf(0f, 0f, 0f, 0f, 0.25f, 0f)
+            val skirt = horizon?.let { h ->
+                val pts = FloatArray(361 * 6)
+                for (i in 0..360) {
+                    val d = SceneSpace.direction(i.toDouble(), 0.0)
+                    val top = eyeKm + SKIRT_KM * kotlin.math.tan(Math.toRadians(h.at(i.toDouble()))).toFloat()
+                    floatArrayOf(d[0] * SKIRT_KM, top, d[2] * SKIRT_KM, d[0] * SKIRT_KM, -3f, d[2] * SKIRT_KM)
+                        .copyInto(pts, i * 6)
+                }
+                Strip(floats(pts), 722, floatArrayOf(0.42f, 0.48f, 0.58f, 1f))
+            }
             return OverlayGeometry(
+                skirt = skirt,
                 dots = listOf(
                     Dots(floats(moon), moon.size / 3, floatArrayOf(0.89f, 0.93f, 0.96f, 0.9f), 6f * density),
                     Dots(floats(sun), sun.size / 3, floatArrayOf(1f, 0.70f, 0f, 1f), 7f * density),
                 ),
-                lines = listOf(
-                    Lines(floats(ring), 361, floatArrayOf(1f, 1f, 1f, 0.55f)),
-                    Lines(floats(pin), 2, floatArrayOf(0.85f, 0.26f, 0.08f, 1f)),
-                ),
+                lines = buildList {
+                    // Cercle de l'horizon astronomique ; repère du lieu sauf en vue sur place (on est dessus).
+                    add(Lines(floats(ring), 361, floatArrayOf(1f, 1f, 1f, 0.55f)))
+                    if (horizon == null) add(Lines(floats(pin), 2, floatArrayOf(0.85f, 0.26f, 0.08f, 1f)))
+                },
             )
         }
     }

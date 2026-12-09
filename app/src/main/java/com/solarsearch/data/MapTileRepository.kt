@@ -130,7 +130,7 @@ class MapTileRepository(context: Context) {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             target.parentFile?.mkdirs()
-            val tmp = File(target.path + ".part")
+            val tmp = File.createTempFile(target.name, ".part", target.parentFile)
             tmp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
             if (!tmp.renameTo(target)) tmp.delete()
         }

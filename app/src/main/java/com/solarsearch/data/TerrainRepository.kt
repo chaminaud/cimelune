@@ -6,11 +6,13 @@ import android.graphics.BitmapFactory
 import com.solarsearch.core.terrain.HorizonCalculator
 import com.solarsearch.core.terrain.HorizonProfile
 import com.solarsearch.core.terrain.LayeredElevation
+import com.solarsearch.core.terrain.ElevationSource
 import com.solarsearch.core.terrain.Terrarium
 import com.solarsearch.core.terrain.TileGrid
 import com.solarsearch.core.terrain.TileKey
 import com.solarsearch.core.terrain.TileMath
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -58,20 +60,9 @@ class TerrainRepository(context: Context) {
             TileMath.tilesAround(lat, lon, HorizonCalculator.Params().maxDistance + 2_000.0, COARSE_ZOOM)
 
         val done = AtomicInteger()
-        val semaphore = Semaphore(8)
-        withContext(Dispatchers.IO) {
-            coroutineScope {
-                keys.map { key ->
-                    async {
-                        val data = semaphore.withPermit { runCatching { loadTile(key) }.getOrNull() }
-                        if (data != null) {
-                            val grid = if (key.zoom == FINE_ZOOM) fine else coarse
-                            synchronized(grid) { grid.put(key, data) }
-                        }
-                        onProgress(done.incrementAndGet().toFloat() / keys.size)
-                    }
-                }.awaitAll()
-            }
+        fetchAll(keys, onDone = { onProgress(done.incrementAndGet().toFloat() / keys.size) }) { key, data ->
+            val grid = if (key.zoom == FINE_ZOOM) fine else coarse
+            synchronized(grid) { grid.put(key, data) }
         }
         if (fine.size == 0 && coarse.size == 0) {
             throw IOException("Relief indisponible : vérifiez la connexion internet")
@@ -95,22 +86,61 @@ class TerrainRepository(context: Context) {
      * Altitudes fines (zoom 12) dans un rayon [radius] autour du lieu, pour la vue 3D.
      * Les tuiles sont en général déjà en cache après le calcul de l'horizon.
      */
-    suspend fun elevationSource(lat: Double, lon: Double, radius: Double): TileGrid {
-        val grid = TileGrid(FINE_ZOOM)
+    suspend fun elevationSource(lat: Double, lon: Double, radius: Double): ElevationSource {
+        val fine = TileGrid(FINE_ZOOM)
         val keys = TileMath.tilesAround(lat, lon, radius, FINE_ZOOM)
+        fetchAll(keys) { key, data -> synchronized(fine) { fine.put(key, data) } }
+        if (fine.size == keys.size) return fine
+        // Tuiles fines manquantes : on comble avec le relief moins précis (zoom 10) plutôt que d'inventer un plateau.
+        val coarse = TileGrid(COARSE_ZOOM)
+        fetchAll(TileMath.tilesAround(lat, lon, radius, COARSE_ZOOM)) { key, data -> synchronized(coarse) { coarse.put(key, data) } }
+        if (fine.size == 0 && coarse.size == 0) throw IOException("Relief indisponible : vérifiez la connexion internet")
+        return LayeredElevation(listOf(fine, coarse))
+    }
+
+    /**
+     * Charge les tuiles [keys] (8 à la fois). Celles qui échouent (réseau saturé, coupure) sont retentées
+     * deux fois, après une courte pause. [onTile] reçoit chaque tuile chargée, [onDone] est appelé une fois par tuile.
+     */
+    private suspend fun fetchAll(
+        keys: List<TileKey>,
+        onDone: () -> Unit = {},
+        onTile: (TileKey, FloatArray) -> Unit,
+    ) {
         val semaphore = Semaphore(8)
-        withContext(Dispatchers.IO) {
-            coroutineScope {
-                keys.map { key ->
-                    async {
-                        val data = semaphore.withPermit { runCatching { loadTile(key) }.getOrNull() }
-                        if (data != null) synchronized(grid) { grid.put(key, data) }
-                    }
-                }.awaitAll()
+        var pending = keys
+        for (attempt in 0..2) {
+            if (pending.isEmpty()) break
+            if (attempt > 0) delay(1_000L * attempt)
+            val last = attempt == 2
+            pending = withContext(Dispatchers.IO) {
+                coroutineScope {
+                    pending.map { key ->
+                        async {
+                            val data = semaphore.withPermit { runCatching { loadTile(key) }.getOrNull() }
+                            if (data != null) onTile(key, data)
+                            if (data != null || last) onDone()
+                            key.takeIf { data == null }
+                        }
+                    }.awaitAll().filterNotNull()
+                }
             }
         }
-        if (grid.size == 0) throw IOException("Relief indisponible : vérifiez la connexion internet")
-        return grid
+    }
+
+    /** Altitude la plus basse dans un rayon [radius] autour du lieu (fond de vallée), ou null. */
+    suspend fun lowestAround(lat: Double, lon: Double, radius: Double = 5_000.0): Double? {
+        val grid = runCatching { elevationSource(lat, lon, radius) }.getOrNull() ?: return null
+        return withContext(Dispatchers.Default) {
+            val dLat = radius / 111_320.0
+            val dLon = dLat / kotlin.math.cos(Math.toRadians(lat))
+            var min = Double.NaN
+            for (j in -40..40) for (i in -40..40) {
+                val h = grid.elevation(lat + dLat * j / 40, lon + dLon * i / 40)
+                if (!h.isNaN() && (min.isNaN() || h < min)) min = h
+            }
+            min.takeUnless { it.isNaN() }
+        }
     }
 
     private fun loadTile(key: TileKey): FloatArray? {
@@ -143,7 +173,8 @@ class TerrainRepository(context: Context) {
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
             target.parentFile?.mkdirs()
-            val tmp = File(target.path + ".part")
+            // Fichier temporaire propre à ce téléchargement : deux chargements simultanés de la même tuile ne se mélangent pas.
+            val tmp = File.createTempFile(target.name, ".part", target.parentFile)
             tmp.outputStream().use { out -> response.body.byteStream().copyTo(out) }
             if (!tmp.renameTo(target)) tmp.delete()
         }
