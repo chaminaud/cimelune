@@ -12,7 +12,9 @@ Responde, por ejemplo, a preguntas como estas:
 
 📖 **Manual de usuario**: [Español](docs/MANUAL.es.md) · [English](docs/MANUAL.en.md) · [Français](docs/MANUEL.md) · [Deutsch](docs/MANUAL.de.md)
 
-> ⚠️ **Proyecto personal, totalmente «vibe coded»**: todo el código lo ha escrito un asistente de programación con IA (Claude Code) a partir de peticiones en lenguaje natural. La aplicación solo se ha probado en unos pocos dispositivos y no está previsto publicarla en Play Store: para probarla, hay que compilarla uno mismo (ver [Compilar](#compilar)).
+> ⚠️ **Proyecto personal, totalmente «vibe coded»**: todo el código lo ha escrito un asistente de programación con IA (Claude Code) a partir de peticiones en lenguaje natural. La aplicación solo se ha probado en unos pocos dispositivos y no está previsto publicarla en Play Store.
+
+📦 **Descarga**: no hace falta compilarla, cada [release](https://github.com/chaminaud/cimelune/releases/latest) incluye un APK listo para instalar (Android 8.0 o posterior). Ábralo en el teléfono y permita instalar aplicaciones desde esta fuente. También se puede [compilar](#compilar) a partir del código fuente.
 
 🌐 La aplicación está disponible en **español, inglés (Reino Unido y EE. UU.), francés y alemán**. Sigue el idioma del teléfono, y se puede cambiar en el menú ⋮.
 
