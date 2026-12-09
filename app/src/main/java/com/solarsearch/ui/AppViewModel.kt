@@ -1,5 +1,7 @@
 package com.solarsearch.ui
 
+import com.solarsearch.ui.common.degrees
+import com.solarsearch.R
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -101,6 +103,8 @@ data class AppState(
     val targetSearching: Boolean = false,
     val searching: Boolean = false,
     val message: String? = null,
+    /** Message affiché dans la fenêtre de recherche (aucun résultat). */
+    val searchMessage: String? = null,
 ) {
     val dateTime: ZonedDateTime
         get() = date.atTime(LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)).atZone(zone)
@@ -236,8 +240,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         else -> s.offlineReady - place.key
                     },
                     message = if (!announce) s.message
-                    else if (ok) "${place.name.substringBefore(',')} : disponible hors ligne"
-                    else "${place.name.substringBefore(',')} : préparation hors ligne incomplète (réseau ?)",
+                    else str(if (ok) R.string.offline_done else R.string.offline_incomplete, place.name.substringBefore(',')),
                 )
             }
             placeStore.saveOfflineReady(_state.value.offlineReady)
@@ -264,10 +267,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** À appeler une fois la permission de localisation accordée. */
     fun useMyLocation() {
         viewModelScope.launch {
-            _state.update { it.copy(message = "Recherche de la position…") }
+            _state.update { it.copy(message = str(R.string.locating)) }
             val pos = locationRepo.currentPosition()
             if (pos == null) {
-                _state.update { it.copy(message = "Position indisponible") }
+                _state.update { it.copy(message = str(R.string.location_unavailable)) }
                 return@launch
             }
             _state.update { it.copy(message = null) }
@@ -284,7 +287,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun search(query: String, immediate: Boolean = true) {
         searchJob?.cancel()
         if (query.trim().length < 2) {
-            _state.update { it.copy(searchResults = emptyList(), searching = false, message = null) }
+            _state.update { it.copy(searchResults = emptyList(), searching = false, searchMessage = null) }
             return
         }
         searchJob = viewModelScope.launch {
@@ -295,13 +298,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 it.copy(
                     searching = false,
                     searchResults = results,
-                    message = if (results.isEmpty()) "Aucun résultat pour « ${query.trim()} »" else null,
+                    searchMessage = if (results.isEmpty()) str(R.string.no_results, query.trim()) else null,
                 )
             }
         }
     }
 
     fun clearMessage() = _state.update { it.copy(message = null) }
+
+    /** Texte traduit dans la langue courante de l'application. */
+    private fun str(id: Int, vararg args: Any): String = getApplication<Application>().getString(id, *args)
 
     private suspend fun applyPlace(place: Place, resetToNow: Boolean) {
         // Favori : fuseau mémorisé (utile hors ligne), sinon recherche en ligne.
@@ -338,7 +344,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun setTargetFromHorizon(azimuth: Double) {
         val h = _state.value.horizon ?: return
         val az = normalizeDegrees(azimuth)
-        setTarget(AlignTarget("Relief à ${"%.0f".format(az)}° (${cardinal(az)})", az, h.at(az)))
+        setTarget(AlignTarget(str(R.string.relief_at, degrees(az, 0), cardinal(az)), az, h.at(az)))
     }
 
     fun searchTarget(query: String) {
@@ -362,7 +368,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             val s = _state.value
             val summit = terrainRepo.summitElevation(place.lat, place.lon)
             if (summit == null) {
-                _state.update { it.copy(aligning = false, message = "Altitude du sommet indisponible (réseau ?)") }
+                _state.update { it.copy(aligning = false, message = str(R.string.summit_unavailable)) }
                 return@launch
             }
             val eye = (s.horizon?.observerElevation ?: 0.0) + 1.7
@@ -418,7 +424,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(terrain = TerrainStatus.Error(e.message ?: "Erreur de chargement du relief")) }
+                _state.update { it.copy(terrain = TerrainStatus.Error(e.message ?: str(R.string.terrain_error))) }
                 rescheduleAlerts()
             }
         }
@@ -440,8 +446,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         LunarAlerts.notify(
             getApplication(),
             "test",
-            e?.let { "Test : ${LunarAlerts.title(it)}" } ?: "Test Cimélune",
-            "Les notifications des lunes remarquables fonctionnent.",
+            e?.let { str(R.string.test_title, LunarAlerts.title(getApplication(), it)) } ?: str(R.string.test_app),
+            str(R.string.test_text),
         )
     }
 

@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/i18n/gen.py depuis tools/i18n/strings.py : ne pas modifier à la main. -->
+<resources>
+    <string name="retry" formatted="false">Réessayer</string>
+    <string name="close" formatted="false">Fermer</string>
+    <string name="clear" formatted="false">Effacer</string>
+    <string name="cancel" formatted="false">Annuler</string>
+    <string name="ok" formatted="false">OK</string>
+    <string name="language" formatted="false">Langue</string>
+    <string name="language_system" formatted="false">Langue du système</string>
+    <string name="more_options" formatted="false">Plus d\'options</string>
+    <string name="tab_map" formatted="false">Carte</string>
+    <string name="tab_horizon" formatted="false">Horizon</string>
+    <string name="tab_camera" formatted="false">Caméra</string>
+    <string name="tab_hours" formatted="false">Heures</string>
+    <string name="tab_moons" formatted="false">Lunes</string>
+    <string name="terrain_loading">Chargement du relief… %1$d %%</string>
+    <string name="terrain_ready">Altitude %1$s m · relief pris en compte</string>
+    <string name="fav_add" formatted="false">Ajouter aux favoris</string>
+    <string name="fav_remove" formatted="false">Retirer des favoris</string>
+    <string name="search_place" formatted="false">Rechercher un lieu</string>
+    <string name="my_location" formatted="false">Ma position</string>
+    <string name="export_place" formatted="false">Exporter le lieu</string>
+    <string name="share_gpx" formatted="false">Partager un GPX (IGNrando, OsmAnd…)</string>
+    <string name="save_gpx" formatted="false">Enregistrer le GPX…</string>
+    <string name="open_map_app" formatted="false">Ouvrir dans une app de carte</string>
+    <string name="copy_coords" formatted="false">Copier les coordonnées</string>
+    <string name="coords_copied" formatted="false">Coordonnées copiées</string>
+    <string name="coords" formatted="false">Coordonnées</string>
+    <string name="gpx_saved" formatted="false">GPX enregistré</string>
+    <string name="save_failed" formatted="false">Échec de l\'enregistrement</string>
+    <string name="no_app" formatted="false">Aucune application pour ouvrir ce lien</string>
+    <string name="share_gpx_chooser" formatted="false">Partager le GPX</string>
+    <string name="open_with" formatted="false">Ouvrir avec</string>
+    <string name="search_hint" formatted="false">Ville, sommet, adresse…</string>
+    <string name="favorites" formatted="false">Favoris</string>
+    <string name="recent" formatted="false">Récents</string>
+    <string name="remove_history" formatted="false">Retirer de l\'historique</string>
+    <string name="offline_preparing" formatted="false">Préparation hors ligne…</string>
+    <string name="offline_ready" formatted="false">✓ Disponible hors ligne</string>
+    <string name="offline_waiting" formatted="false">Hors ligne : en attente du réseau</string>
+    <string name="search_help" formatted="false">Tapez quelques lettres : les suggestions s\'affichent au fil de la saisie. Le cœur ajoute un lieu aux favoris.</string>
+    <string name="no_results">Aucun résultat pour « %1$s »</string>
+    <string name="prev_day" formatted="false">Jour précédent</string>
+    <string name="next_day" formatted="false">Jour suivant</string>
+    <string name="now_short" formatted="false">Maint.</string>
+    <string name="pause" formatted="false">Pause</string>
+    <string name="animate_day" formatted="false">Animer la journée</string>
+    <string name="night" formatted="false">nuit</string>
+    <string name="visible" formatted="false">visible</string>
+    <string name="sun_hidden" formatted="false">⛰ masqué</string>
+    <string name="moon_set_state" formatted="false">couchée</string>
+    <string name="moon_hidden" formatted="false">masquée</string>
+    <string name="clouds_pct">nuages %1$d %%</string>
+    <string name="below_m">sous %1$d m</string>
+    <string name="sun_veiled" formatted="false">soleil voilé</string>
+    <string name="wx_clear" formatted="false">Ciel clair</string>
+    <string name="wx_mainly_clear" formatted="false">Plutôt dégagé</string>
+    <string name="wx_partly" formatted="false">Partiellement nuageux</string>
+    <string name="wx_overcast" formatted="false">Couvert</string>
+    <string name="wx_fog" formatted="false">Brouillard</string>
+    <string name="wx_rime_fog" formatted="false">Brouillard givrant</string>
+    <string name="wx_drizzle" formatted="false">Bruine</string>
+    <string name="wx_freezing_drizzle" formatted="false">Bruine verglaçante</string>
+    <string name="wx_light_rain" formatted="false">Pluie faible</string>
+    <string name="wx_rain" formatted="false">Pluie</string>
+    <string name="wx_heavy_rain" formatted="false">Forte pluie</string>
+    <string name="wx_freezing_rain" formatted="false">Pluie verglaçante</string>
+    <string name="wx_snow" formatted="false">Neige</string>
+    <string name="wx_snow_grains" formatted="false">Grains de neige</string>
+    <string name="wx_showers" formatted="false">Averses</string>
+    <string name="wx_snow_showers" formatted="false">Averses de neige</string>
+    <string name="wx_storm" formatted="false">Orage</string>
+    <string name="wx_storm_hail" formatted="false">Orage avec grêle</string>
+    <string name="fog_kind_fog" formatted="false">Brouillard</string>
+    <string name="fog_kind_sea" formatted="false">Mer de nuages</string>
+    <string name="phase_new" formatted="false">Nouvelle lune</string>
+    <string name="phase_waxing_crescent" formatted="false">Premier croissant</string>
+    <string name="phase_first_quarter" formatted="false">Premier quartier</string>
+    <string name="phase_waxing_gibbous" formatted="false">Gibbeuse croissante</string>
+    <string name="phase_full" formatted="false">Pleine lune</string>
+    <string name="phase_waning_gibbous" formatted="false">Gibbeuse décroissante</string>
+    <string name="phase_last_quarter" formatted="false">Dernier quartier</string>
+    <string name="phase_waning_crescent" formatted="false">Dernier croissant</string>
+    <string name="special_blood" formatted="false">Lune de sang</string>
+    <string name="special_partial" formatted="false">Éclipse partielle</string>
+    <string name="special_penumbral" formatted="false">Éclipse par la pénombre</string>
+    <string name="special_super" formatted="false">Super lune</string>
+    <string name="special_blue" formatted="false">Lune bleue</string>
+    <string name="special_micro" formatted="false">Micro lune</string>
+    <string name="body_sun" formatted="false">Soleil</string>
+    <string name="body_moon" formatted="false">Lune</string>
+    <string name="col_theoretical" formatted="false">Théorique</string>
+    <string name="col_terrain" formatted="false">Avec relief</string>
+    <string name="rise" formatted="false">Lever</string>
+    <string name="set" formatted="false">Coucher</string>
+    <string name="duration" formatted="false">Durée</string>
+    <string name="polar_day" formatted="false">Jour polaire : le soleil ne se couche pas.</string>
+    <string name="polar_night" formatted="false">Nuit polaire : le soleil ne se lève pas.</string>
+    <string name="terrain_not_loaded" formatted="false">Relief pas encore chargé : la colonne « avec relief » suppose un horizon plat.</string>
+    <string name="solar_noon" formatted="false">Midi solaire</string>
+    <string name="time" formatted="false">Heure</string>
+    <string name="max_elevation" formatted="false">Hauteur maximale</string>
+    <string name="azimuth" formatted="false">Azimut</string>
+    <string name="phase" formatted="false">Phase</string>
+    <string name="illuminated" formatted="false">Éclairée</string>
+    <string name="at_time">À %1$s</string>
+    <string name="transit" formatted="false">Culmination</string>
+    <string name="distance" formatted="false">Distance</string>
+    <string name="moon_not_daily" formatted="false">La lune ne se lève ou ne se couche pas chaque jour : un événement peut tomber le lendemain.</string>
+    <string name="terrain_crossings" formatted="false">Passages derrière le relief</string>
+    <string name="reappears" formatted="false">☀ Réapparaît</string>
+    <string name="disappears" formatted="false">⛰ Disparaît</string>
+    <string name="weather_today" formatted="false">Météo du jour</string>
+    <string name="sky" formatted="false">Ciel</string>
+    <string name="clouds" formatted="false">Nuages</string>
+    <string name="visibility_short" formatted="false">Visib.</string>
+    <string name="forecast_note" formatted="false">Prévisions Open-Meteo, jusqu\'à 16 jours.</string>
+    <string name="light" formatted="false">Lumière</string>
+    <string name="morning" formatted="false">Matin</string>
+    <string name="evening" formatted="false">Soir</string>
+    <string name="golden_hour" formatted="false">Golden hour</string>
+    <string name="blue_hour" formatted="false">Blue hour</string>
+    <string name="civil_twilight" formatted="false">Crépuscule civil</string>
+    <string name="nautical_twilight" formatted="false">Crépuscule nautique</string>
+    <string name="astro_twilight" formatted="false">Crépuscule astro.</string>
+    <string name="next_days" formatted="false">Jours suivants (avec relief)</string>
+    <string name="notify_lunar_title" formatted="false">Me prévenir des lunes remarquables</string>
+    <string name="notify_lunar_desc" formatted="false">Super lune, lune de sang, éclipse partielle, lune bleue : la veille à 20 h, le jour même à 8 h et environ 1 h avant. Les éclipses invisibles depuis le lieu sont ignorées.</string>
+    <string name="test_notification" formatted="false">Notification de test</string>
+    <string name="fog_title" formatted="false">Brouillard et mers de nuages</string>
+    <string name="fog_desc" formatted="false">Matins prévus (6 h – 10 h) sur 16 jours. Notification la veille à 20 h.</string>
+    <string name="forecast_unavailable" formatted="false">Prévisions indisponibles (hors ligne ?)</string>
+    <string name="no_fog" formatted="false">Aucun matin de brouillard ni de mer de nuages prévu.</string>
+    <string name="layer_range">couche de %1$d à %2$d m</string>
+    <string name="from_time">dès %1$s</string>
+    <string name="all_phases" formatted="false">Toutes les phases</string>
+    <string name="notable_moons" formatted="false">Lunes remarquables</string>
+    <string name="moon_glossary" formatted="false">Super lune : pleine lune à moins de 362 500 km · micro lune : au-delà de 405 000 km · lune bleue : 2ᵉ pleine lune d\'un même mois · lune de sang : éclipse totale de Lune.</string>
+    <string name="totality_range">totalité %1$s–%2$s</string>
+    <string name="partial_range">partielle %1$s–%2$s</string>
+    <string name="maximum_at">maximum %1$s</string>
+    <string name="visible_here" formatted="false">visible ici</string>
+    <string name="invisible_here" formatted="false">invisible ici</string>
+    <string name="shadow_none" formatted="false">Pas d\'ombre</string>
+    <string name="shadow_person" formatted="false">Personne (1,8 m)</string>
+    <string name="shadow_house" formatted="false">Maison (10 m)</string>
+    <string name="shadow_tree" formatted="false">Arbre, immeuble (30 m)</string>
+    <string name="shadow_tower" formatted="false">Tour, falaise (100 m)</string>
+    <string name="view_pov" formatted="false">3D · sur place</string>
+    <string name="menu_view" formatted="false">Vue</string>
+    <string name="on_site" formatted="false">👁 Sur place</string>
+    <string name="menu_paths" formatted="false">Courses</string>
+    <string name="menu_shadow" formatted="false">Ombre portée</string>
+    <string name="menu_basemap" formatted="false">Fond de carte</string>
+    <string name="menu_relief" formatted="false">Relief</string>
+    <string name="help" formatted="false">Aide</string>
+    <string name="help_pov" formatted="false">Vue depuis le lieu, à hauteur d\'homme\nGlisser : regarder autour · Pincer : zoomer\nAppui long : se placer sur un autre point</string>
+    <string name="help_3d" formatted="false">Glisser : tourner et incliner · Pincer : zoomer\nAppui long : choisir le lieu\nPoints jaunes : soleil · points blancs : lune\nZones sombres : à l\'ombre du relief</string>
+    <string name="help_2d">Appui long : choisir le lieu · 2 doigts : tourner\nJaune : lever · Orange : coucher · Trait épais : soleil\nTirets blancs : lune · Ombre : objet de %1$s</string>
+    <string name="compass_view_follows" formatted="false">Boussole : la vue suit votre orientation</string>
+    <string name="compass_map_follows" formatted="false">Boussole : la carte suit votre orientation</string>
+    <string name="in_terrain_shadow" formatted="false">À l\'ombre du relief</string>
+    <string name="map_plan" formatted="false">Plan</string>
+    <string name="map_topo" formatted="false">Topo</string>
+    <string name="loading_failed" formatted="false">Chargement impossible</string>
+    <string name="loading_terrain" formatted="false">Chargement du relief…</string>
+    <string name="loading_map" formatted="false">Chargement de la carte…</string>
+    <string name="terrain_offline" formatted="false">Relief indisponible : vérifiez la connexion internet</string>
+    <string name="map_offline" formatted="false">Carte indisponible : vérifiez la connexion internet</string>
+    <string name="terrain_error" formatted="false">Erreur de chargement du relief</string>
+    <string name="alignment_chip" formatted="false">🎯 Alignement</string>
+    <string name="tap_terrain_hint" formatted="false">Touchez le relief à viser</string>
+    <string name="horizon_help" formatted="false">"Glisser : tourner · Pincer : zoomer\n— jour choisi   - - solstice été (orange) / hiver (bleu)   ··· lune"</string>
+    <string name="align_title" formatted="false">Alignement avec un sommet</string>
+    <string name="align_intro" formatted="false">Choisissez un point du relief : le soleil ou la lune passera-t-il juste derrière ?</string>
+    <string name="target_info">azimut %1$s %2$s · hauteur %3$s</string>
+    <string name="hidden_by_closer">⚠ Caché depuis ce lieu par un relief plus proche (horizon à %1$s)</string>
+    <string name="tap_terrain" formatted="false">Toucher le relief</string>
+    <string name="search_summit" formatted="false">ou chercher un sommet…</string>
+    <string name="align_searching" formatted="false">Recherche sur 12 mois…</string>
+    <string name="align_none" formatted="false">Aucun passage à moins de 1,5° sur les 12 prochains mois.</string>
+    <string name="align_count">Passages : %1$d · appuyez pour s\'y placer</string>
+    <string name="rising" formatted="false">monte</string>
+    <string name="setting" formatted="false">descend</string>
+    <string name="centered" formatted="false">centré sur la cible</string>
+    <string name="disc_on_target" formatted="false">disque sur la cible</string>
+    <string name="above">%1$s au-dessus</string>
+    <string name="below">%1$s au-dessous</string>
+    <string name="illum_pct">%1$d %% éclairée</string>
+    <string name="relief_at">Relief à %1$s (%2$s)</string>
+    <string name="camera_explain" formatted="false">La vue caméra superpose la course du soleil au paysage réel. Elle a besoin d\'accéder à l\'appareil photo.</string>
+    <string name="allow_camera" formatted="false">Autoriser la caméra</string>
+    <string name="no_sensor" formatted="false">Capteur d\'orientation absent : vue AR indisponible.</string>
+    <string name="aiming">Visée : %1$s %2$s · %3$s</string>
+    <string name="sun_right">Soleil → tournez à droite de %1$s</string>
+    <string name="sun_left">← Soleil : tournez à gauche de %1$s</string>
+    <string name="moon_right">Lune → à droite de %1$s</string>
+    <string name="moon_left">← Lune : à gauche de %1$s</string>
+    <string name="compass_inaccurate">Boussole imprécise (±%1$d°) : faites un 8 avec le téléphone.</string>
+    <string name="offline_done">%1$s : disponible hors ligne</string>
+    <string name="offline_incomplete">%1$s : préparation hors ligne incomplète (réseau ?)</string>
+    <string name="locating" formatted="false">Recherche de la position…</string>
+    <string name="location_unavailable" formatted="false">Position indisponible</string>
+    <string name="summit_unavailable" formatted="false">Altitude du sommet indisponible (réseau ?)</string>
+    <string name="test_title">Test : %1$s</string>
+    <string name="test_app" formatted="false">Test Cimélune</string>
+    <string name="test_text" formatted="false">Les notifications des lunes remarquables fonctionnent.</string>
+    <string name="your_place" formatted="false">votre lieu</string>
+    <string name="totality" formatted="false">totalité</string>
+    <string name="partial_phase" formatted="false">phase partielle</string>
+    <string name="eclipse_detail">%1$s %2$s–%3$s, visible depuis %4$s</string>
+    <string name="full_detail">pleine lune à %1$s, %2$s km</string>
+    <string name="moonrise_detail">lever à %1$s depuis %2$s</string>
+    <string name="alert_tomorrow">Demain : %1$s</string>
+    <string name="alert_today">Aujourd\'hui : %1$s</string>
+    <string name="alert_in_1h">%1$s dans 1 h</string>
+    <string name="channel_lunar" formatted="false">Événements lunaires</string>
+    <string name="channel_lunar_desc" formatted="false">Super lunes, lunes de sang, éclipses, lunes bleues</string>
+    <string name="channel_fog_desc" formatted="false">Matins de brouillard ou de mer de nuages prévus au lieu choisi</string>
+    <string name="fog_tomorrow" formatted="false">🌫 Demain matin : brouillard</string>
+    <string name="sea_tomorrow" formatted="false">☁ Demain matin : mer de nuages</string>
+    <string name="at_place">à %1$s</string>
+    <string name="sunrise" formatted="false">Lever du soleil</string>
+    <string name="sunset" formatted="false">Coucher du soleil</string>
+    <string name="moonrise" formatted="false">Lever de la lune</string>
+    <string name="moonset" formatted="false">Coucher de la lune</string>
+    <string name="gpx_event_line">%1$s : %2$s (relief : %3$s)</string>
+    <string name="gpx_noon_line">Midi solaire : %1$s, hauteur %2$s</string>
+    <string name="gpx_now_line">À %1$s : soleil %2$s, h %3$s ; lune %4$s, %5$s, h %6$s</string>
+</resources>

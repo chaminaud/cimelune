@@ -1,5 +1,6 @@
 package com.solarsearch.ui
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,12 +36,12 @@ import com.solarsearch.ui.horizon.HorizonScreen
 import com.solarsearch.ui.map.MapScreen
 import com.solarsearch.ui.table.TableScreen
 
-private enum class Tab(val label: String, val icon: Int) {
-    MAP("Carte", R.drawable.ic_tab_map),
-    HORIZON("Horizon", R.drawable.ic_tab_horizon),
-    AR("Caméra", R.drawable.ic_tab_ar),
-    TABLE("Heures", R.drawable.ic_tab_table),
-    CALENDAR("Lunes", R.drawable.ic_tab_calendar),
+private enum class Tab(val label: Int, val icon: Int) {
+    MAP(R.string.tab_map, R.drawable.ic_tab_map),
+    HORIZON(R.string.tab_horizon, R.drawable.ic_tab_horizon),
+    AR(R.string.tab_camera, R.drawable.ic_tab_ar),
+    TABLE(R.string.tab_hours, R.drawable.ic_tab_table),
+    CALENDAR(R.string.tab_moons, R.drawable.ic_tab_calendar),
 }
 
 @Composable
@@ -55,10 +56,8 @@ fun AppRoot(vm: AppViewModel, openCalendar: Int = 0) {
     // Chaque onglet garde ses réglages et son cadrage quand on en change.
     val tabStates = rememberSaveableStateHolder()
 
-    LaunchedEffect(state.message, state.searchResults) {
-        // Les messages liés à la recherche sont affichés dans la boîte de dialogue.
+    LaunchedEffect(state.message) {
         val msg = state.message ?: return@LaunchedEffect
-        if (msg.startsWith("Aucun résultat")) return@LaunchedEffect
         snackbar.showSnackbar(msg)
         vm.clearMessage()
     }
@@ -78,8 +77,8 @@ fun AppRoot(vm: AppViewModel, openCalendar: Int = 0) {
                     NavigationBarItem(
                         selected = tab == t.ordinal,
                         onClick = { tab = t.ordinal },
-                        icon = { Icon(painterResource(t.icon), t.label) },
-                        label = { Text(t.label, style = MaterialTheme.typography.labelMedium) },
+                        icon = { Icon(painterResource(t.icon), stringResource(t.label)) },
+                        label = { Text(stringResource(t.label), style = MaterialTheme.typography.labelMedium) },
                     )
                 }
             }

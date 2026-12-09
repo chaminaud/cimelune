@@ -1,5 +1,8 @@
 package com.solarsearch.ui.ar
 
+import com.solarsearch.ui.common.hourMark
+import com.solarsearch.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.pm.PackageManager
 import android.hardware.GeomagneticField
@@ -72,12 +75,11 @@ fun ArScreen(state: AppState) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                "La vue caméra superpose la course du soleil au paysage réel. " +
-                    "Elle a besoin d'accéder à l'appareil photo.",
+                stringResource(R.string.camera_explain),
                 style = MaterialTheme.typography.bodyLarge,
             )
             Button(onClick = { launcher.launch(Manifest.permission.CAMERA) }, Modifier.padding(top = 16.dp)) {
-                Text("Autoriser la caméra")
+                Text(stringResource(R.string.allow_camera))
             }
         }
         return
@@ -175,16 +177,16 @@ private fun InfoPanel(
         Column(Modifier.padding(12.dp)) {
             val style = MaterialTheme.typography.bodyMedium.copy(color = Color.White)
             if (!sensorAvailable) {
-                Text("Capteur d'orientation absent : vue AR indisponible.", style = style)
+                Text(stringResource(R.string.no_sensor), style = style)
                 return@Column
             }
             pointing?.let { (az, el) ->
-                Text("Visée : ${degrees(az, 0)} ${cardinal(az)} · ${degrees(el, 0)}", style = style)
+                Text(stringResource(R.string.aiming, degrees(az, 0), cardinal(az), degrees(el, 0)), style = style)
                 val delta = wrap180(sun.azimuth - az)
                 if (sun.apparentElevation > -5 && abs(delta) > 25) {
                     Text(
-                        if (delta > 0) "Soleil → tournez à droite de ${degrees(delta, 0)}"
-                        else "← Soleil : tournez à gauche de ${degrees(-delta, 0)}",
+                        if (delta > 0) stringResource(R.string.sun_right, degrees(delta, 0))
+                        else stringResource(R.string.sun_left, degrees(-delta, 0)),
                         style = style.copy(fontWeight = FontWeight.Bold, color = SunColors.Sun),
                     )
                 }
@@ -192,15 +194,15 @@ private fun InfoPanel(
                 val moonDelta = wrap180(moon.azimuth - az)
                 if (moon.apparentElevation > -2 && abs(moonDelta) > 25) {
                     Text(
-                        if (moonDelta > 0) "Lune → à droite de ${degrees(moonDelta, 0)}"
-                        else "← Lune : à gauche de ${degrees(-moonDelta, 0)}",
+                        if (moonDelta > 0) stringResource(R.string.moon_right, degrees(moonDelta, 0))
+                        else stringResource(R.string.moon_left, degrees(-moonDelta, 0)),
                         style = style.copy(color = SunColors.Moon),
                     )
                 }
             }
             if (!headingAccuracy.isNaN() && headingAccuracy > 15f) {
                 Text(
-                    "Boussole imprécise (±${headingAccuracy.toInt()}°) : faites un 8 avec le téléphone.",
+                    stringResource(R.string.compass_inaccurate, headingAccuracy.toInt()),
                     style = style.copy(color = Color(0xFFFFAB91)),
                 )
             }
@@ -262,7 +264,7 @@ private fun DrawScope.drawHourLabels(p: ScreenProjection, state: AppState, tm: T
         if (local.minute != 0 || pt.position.apparentElevation < -3) continue
         val pos = p.project(pt.position.azimuth, pt.position.apparentElevation) ?: continue
         drawCircle(Color.White, 7f, pos)
-        drawLabel(tm, "${local.hour}h", pos + Offset(10f, -24f), style)
+        drawLabel(tm, hourMark(local.hour), pos + Offset(10f, -24f), style)
     }
 }
 

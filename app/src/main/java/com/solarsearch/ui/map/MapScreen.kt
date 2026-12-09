@@ -1,5 +1,10 @@
 package com.solarsearch.ui.map
 
+import com.solarsearch.ui.common.hourMark
+import com.solarsearch.ui.common.distance
+import com.solarsearch.ui.common.decimal
+import com.solarsearch.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
@@ -89,11 +94,11 @@ import kotlin.math.tan
 
 /** Hauteurs proposées pour l'objet dont on projette l'ombre (0 = pas d'ombre). */
 private val SHADOW_HEIGHTS = listOf(
-    0.0 to "Pas d'ombre",
-    1.8 to "Personne (1,8 m)",
-    10.0 to "Maison (10 m)",
-    30.0 to "Arbre, immeuble (30 m)",
-    100.0 to "Tour, falaise (100 m)",
+    0.0 to R.string.shadow_none,
+    1.8 to R.string.shadow_person,
+    10.0 to R.string.shadow_house,
+    30.0 to R.string.shadow_tree,
+    100.0 to R.string.shadow_tower,
 )
 
 /**
@@ -131,6 +136,7 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
     var centeredOn by rememberSaveable { mutableStateOf(state.place.key) }
 
     val sunOverlay = remember { SunOverlay { orientation = it; mapRotation = it } }
+    val inShadowText = stringResource(R.string.in_terrain_shadow)
     val rotationGesture = remember { mutableStateOf<RotationGestureOverlay?>(null) }
     val mapView = remember {
         MapView(context).apply {
@@ -238,6 +244,7 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
                 update = {
                     sunOverlay.state = state
                     sunOverlay.shadowHeight = shadowHeight
+                    sunOverlay.inShadowText = inShadowText
                     sunOverlay.showSunPath = showSunPath
                     sunOverlay.showMoonPath = showMoonPath
                     it.invalidate()
@@ -266,7 +273,7 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
                 label = {
                     Text(
                         when {
-                            is3D && camera.pov -> "3D · sur place"
+                            is3D && camera.pov -> stringResource(R.string.view_pov)
                             is3D -> "3D"
                             else -> "2D"
                         }
@@ -286,7 +293,7 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
                         Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        MenuTitle("Vue")
+                        MenuTitle(stringResource(R.string.menu_view))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             FilterChip(selected = !is3D, onClick = { is3D = false }, label = { Text("2D") })
                             FilterChip(selected = is3D && !camera.pov, onClick = { is3D = true; camera.pov = false }, label = { Text("3D") })
@@ -298,60 +305,50 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
                                     camera.lookUp = 5f
                                     camera.fov = 60f
                                 },
-                                label = { Text("👁 Sur place") },
+                                label = { Text(stringResource(R.string.on_site)) },
                             )
                         }
-                        MenuTitle("Courses")
+                        MenuTitle(stringResource(R.string.menu_paths))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = showSunPath, onClick = { showSunPath = !showSunPath }, label = { Text("☀ Soleil") })
-                            FilterChip(selected = showMoonPath, onClick = { showMoonPath = !showMoonPath }, label = { Text("☾ Lune") })
+                            FilterChip(selected = showSunPath, onClick = { showSunPath = !showSunPath }, label = { Text("☀ " + stringResource(R.string.body_sun)) })
+                            FilterChip(selected = showMoonPath, onClick = { showMoonPath = !showMoonPath }, label = { Text("☾ " + stringResource(R.string.body_moon)) })
                         }
                         if (!is3D) {
-                            MenuTitle("Ombre portée")
+                            MenuTitle(stringResource(R.string.menu_shadow))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SHADOW_HEIGHTS.forEach { (h, label) ->
-                                    FilterChip(selected = shadowHeight == h, onClick = { shadowHeight = h }, label = { Text(label) })
+                                    FilterChip(selected = shadowHeight == h, onClick = { shadowHeight = h }, label = { Text(stringResource(label)) })
                                 }
                             }
                         } else {
-                            MenuTitle("Fond de carte")
+                            MenuTitle(stringResource(R.string.menu_basemap))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 MapStyle.entries.forEach { st ->
-                                    FilterChip(selected = mapStyle == st, onClick = { mapStyle = st }, label = { Text(st.label) })
+                                    FilterChip(selected = mapStyle == st, onClick = { mapStyle = st }, label = { Text(stringResource(st.label)) })
                                 }
                             }
                             if (!camera.pov) {
-                                MenuTitle("Relief")
+                                MenuTitle(stringResource(R.string.menu_relief))
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     EXAGGERATIONS.forEach { e ->
                                         FilterChip(
                                             selected = exaggeration == e,
                                             onClick = { exaggeration = e },
-                                            label = { Text(if (e % 1f == 0f) "×${e.toInt()}" else "×" + e.toString().replace('.', ',')) },
+                                            label = { Text(if (e % 1f == 0f) "×${e.toInt()}" else "×" + decimal(e.toDouble())) },
                                         )
                                     }
                                 }
                             }
                         }
-                        MenuTitle("Aide")
+                        MenuTitle(stringResource(R.string.help))
                         Text(
-                        if (is3D && camera.pov) buildString {
-                            append("Vue depuis le lieu, à hauteur d'homme\n")
-                            append("Glisser : regarder autour · Pincer : zoomer\n")
-                            append("Appui long : se placer sur un autre point")
-                            if (followCompass) append("\nBoussole : la vue suit votre orientation")
-                        } else if (is3D) buildString {
-                            append("Glisser : tourner et incliner · Pincer : zoomer\n")
-                            append("Appui long : choisir le lieu\n")
-                            append("Points jaunes : soleil · points blancs : lune\n")
-                            append("Zones sombres : à l'ombre du relief")
-                            if (followCompass) append("\nBoussole : la vue suit votre orientation")
-                        } else buildString {
-                            append("Appui long : choisir le lieu · 2 doigts : tourner\n")
-                            append("Jaune : lever · Orange : coucher · Trait épais : soleil\n")
-                            append("Tirets blancs : lune · Ombre : objet de ${formatMeters(shadowHeight)}")
-                            if (followCompass) append("\nBoussole : la carte suit votre orientation")
-                        },
+                        when {
+                            is3D && camera.pov -> stringResource(R.string.help_pov)
+                            is3D -> stringResource(R.string.help_3d)
+                            else -> stringResource(R.string.help_2d, distance(shadowHeight))
+                        } + if (!followCompass) "" else "\n" + stringResource(
+                            if (is3D) R.string.compass_view_follows else R.string.compass_map_follows
+                        ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -450,14 +447,10 @@ private fun CompassButton(orientation: Float, following: Boolean, onClick: () ->
     }
 }
 
-private fun formatMeters(m: Double): String =
-    if (m >= 1000) "%.1f km".format(m / 1000).replace('.', ',')
-    else if (m < 10 && m != m.toInt().toDouble()) "%.1f m".format(m).replace('.', ',')
-    else "${m.toInt()} m"
-
 private class SunOverlay(private val onOrientation: (Float) -> Unit) : Overlay() {
     var state: AppState? = null
     var shadowHeight: Double = 0.0
+    var inShadowText: String = ""
     var showSunPath = true
     var showMoonPath = true
 
@@ -601,7 +594,7 @@ private class SunOverlay(private val onOrientation: (Float) -> Unit) : Overlay()
             if (local.minute == 0) {
                 fill.color = 0xFFFFFFFF.toInt()
                 canvas.drawCircle(cur.first, cur.second, 6f, fill)
-                label("${local.hour}h", cur.first, cur.second)
+                label(hourMark(local.hour), cur.first, cur.second)
             }
         }
 
@@ -671,7 +664,7 @@ private class SunOverlay(private val onOrientation: (Float) -> Unit) : Overlay()
         val sun = s.sun
         if (sun.apparentElevation <= 0) return
         if (!s.isVisible(sun)) {
-            label("À l'ombre du relief", cx + 6f, cy + 40f)
+            label(inShadowText, cx + 6f, cy + 40f)
             return
         }
         val length = (shadowHeight / tan(Math.toRadians(sun.apparentElevation))).coerceAtMost(shadowHeight * 60)
@@ -695,6 +688,6 @@ private class SunOverlay(private val onOrientation: (Float) -> Unit) : Overlay()
             close()
         }
         canvas.drawPath(path, shadowPaint)
-        if (len > 40f) label(formatMeters(length), tipPx.x.toFloat(), tipPx.y.toFloat())
+        if (len > 40f) label(distance(length), tipPx.x.toFloat(), tipPx.y.toFloat())
     }
 }

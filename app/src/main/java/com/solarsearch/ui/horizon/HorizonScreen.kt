@@ -1,5 +1,8 @@
 package com.solarsearch.ui.horizon
 
+import com.solarsearch.ui.common.hourMark
+import com.solarsearch.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -108,11 +111,11 @@ fun HorizonScreen(state: AppState, vm: AppViewModel) {
                 colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
                 selected = alignOpen || state.alignTarget != null,
                 onClick = { alignOpen = !alignOpen; picking = false },
-                label = { Text(if (state.alignTarget != null) "🎯 ${state.alignTarget.name.substringBefore(',')}" else "🎯 Alignement", maxLines = 1) },
+                label = { Text(if (state.alignTarget != null) "🎯 ${state.alignTarget.name.substringBefore(',')}" else stringResource(R.string.alignment_chip), maxLines = 1) },
             )
             if (picking) {
                 Surface(shape = MaterialTheme.shapes.small, tonalElevation = 3.dp) {
-                    Text("Touchez le relief à viser", Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.tap_terrain_hint), Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             } else if (alignOpen) {
                 AlignPanel(
@@ -123,7 +126,7 @@ fun HorizonScreen(state: AppState, vm: AppViewModel) {
             }
         }
         Text(
-            "Glisser : tourner · Pincer : zoomer\n— jour choisi   - - solstice été (orange) / hiver (bleu)   ··· lune",
+            stringResource(R.string.horizon_help),
             Modifier.align(Alignment.BottomStart).padding(8.dp),
             style = MaterialTheme.typography.labelSmall,
             color = Color.White.copy(alpha = 0.85f),
@@ -235,7 +238,7 @@ private fun DrawScope.drawHourMarks(c: Chart, state: AppState, tm: TextMeasurer)
         if (x < 0 || x > c.width) continue
         val y = c.y(p.position.apparentElevation)
         drawCircle(Color.White, radius = 5f, center = Offset(x, y))
-        drawText(tm, "${local.hour}h", Offset(x + 6f, y + 4f), style)
+        drawText(tm, hourMark(local.hour), Offset(x + 6f, y + 4f), style)
     }
 }
 

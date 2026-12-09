@@ -1,5 +1,8 @@
 package com.solarsearch.data
 
+import com.solarsearch.ui.common.percent
+import com.solarsearch.ui.common.res
+import com.solarsearch.R
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -31,7 +34,8 @@ object PlaceExport {
      * GPX avec le point (nom, altitude, éphémérides du jour en description) et des traces de 3 km
      * dans les directions du lever et du coucher réels, du soleil et de la lune à l'heure choisie.
      */
-    fun gpx(state: AppState): String {
+    fun gpx(context: Context, state: AppState): String {
+        fun str(id: Int, vararg args: Any) = context.getString(id, *args)
         val p = state.place
         val zone = state.zone
         val e = state.events
@@ -42,17 +46,25 @@ object PlaceExport {
         val desc = buildString {
             append("${state.date.format(DateTimeFormatter.ISO_LOCAL_DATE)} (${zone.id})\n")
             if (e != null) {
-                append("Lever du soleil : ${e.sunrise.hm(zone)} (relief : ${e.terrainSunrise.hm(zone)})\n")
-                append("Coucher du soleil : ${e.sunset.hm(zone)} (relief : ${e.terrainSunset.hm(zone)})\n")
-                append("Midi solaire : ${e.solarNoon.hm(zone)}, hauteur ${degrees(e.noonElevation)}\n")
+                append(str(R.string.gpx_event_line, str(R.string.sunrise), e.sunrise.hm(zone), e.terrainSunrise.hm(zone)) + "\n")
+                append(str(R.string.gpx_event_line, str(R.string.sunset), e.sunset.hm(zone), e.terrainSunset.hm(zone)) + "\n")
+                append(str(R.string.gpx_noon_line, e.solarNoon.hm(zone), degrees(e.noonElevation)) + "\n")
             }
             if (m != null) {
-                append("Lever de la lune : ${m.moonrise.hm(zone)} (relief : ${m.terrainMoonrise.hm(zone)})\n")
-                append("Coucher de la lune : ${m.moonset.hm(zone)} (relief : ${m.terrainMoonset.hm(zone)})\n")
+                append(str(R.string.gpx_event_line, str(R.string.moonrise), m.moonrise.hm(zone), m.terrainMoonrise.hm(zone)) + "\n")
+                append(str(R.string.gpx_event_line, str(R.string.moonset), m.moonset.hm(zone), m.terrainMoonset.hm(zone)) + "\n")
             }
-            append("À ${state.dateTime.toLocalTime()} : soleil ${degrees(sun.azimuth, 0)} ${cardinal(sun.azimuth)}, h ${degrees(sun.apparentElevation)}")
-            append(" ; lune ${moon.phase.label.lowercase(Locale.FRENCH)} ${(moon.illumination * 100).toInt()} %, ")
-            append("${degrees(moon.azimuth, 0)} ${cardinal(moon.azimuth)}, h ${degrees(moon.apparentElevation)}")
+            append(
+                str(
+                    R.string.gpx_now_line,
+                    state.dateTime.toLocalTime().hm(),
+                    "${degrees(sun.azimuth, 0)} ${cardinal(sun.azimuth)}",
+                    degrees(sun.apparentElevation),
+                    "${str(moon.phase.res).lowercase()} ${percent((moon.illumination * 100).toInt())}",
+                    "${degrees(moon.azimuth, 0)} ${cardinal(moon.azimuth)}",
+                    degrees(moon.apparentElevation),
+                )
+            )
         }
 
         val tracks = buildList {
@@ -66,11 +78,11 @@ object PlaceExport {
             }
             fun sunAt(t: Instant?) = t?.let { SolarPosition.compute(it.toEpochMilli(), p.lat, p.lon).azimuth }
             fun moonAt(t: Instant?) = t?.let { LunarPosition.compute(it.toEpochMilli(), p.lat, p.lon).azimuth }
-            e?.terrainSunrise?.let { direction("Lever du soleil ${it.hm(zone)}", sunAt(it)!!) }
-            e?.terrainSunset?.let { direction("Coucher du soleil ${it.hm(zone)}", sunAt(it)!!) }
-            if (sun.apparentElevation > -0.833) direction("Soleil ${state.dateTime.toLocalTime()}", sun.azimuth)
-            m?.terrainMoonrise?.let { direction("Lever de la lune ${it.hm(zone)}", moonAt(it)!!) }
-            m?.terrainMoonset?.let { direction("Coucher de la lune ${it.hm(zone)}", moonAt(it)!!) }
+            e?.terrainSunrise?.let { direction("${str(R.string.sunrise)} ${it.hm(zone)}", sunAt(it)!!) }
+            e?.terrainSunset?.let { direction("${str(R.string.sunset)} ${it.hm(zone)}", sunAt(it)!!) }
+            if (sun.apparentElevation > -0.833) direction("${str(R.string.body_sun)} ${state.dateTime.toLocalTime().hm()}", sun.azimuth)
+            m?.terrainMoonrise?.let { direction("${str(R.string.moonrise)} ${it.hm(zone)}", moonAt(it)!!) }
+            m?.terrainMoonset?.let { direction("${str(R.string.moonset)} ${it.hm(zone)}", moonAt(it)!!) }
         }
 
         return Gpx.write(
@@ -85,7 +97,7 @@ object PlaceExport {
 
     fun fileName(state: AppState): String {
         val base = displayName(state).substringBefore(',').trim()
-            .replace(Regex("[^\\p{L}\\p{N}]+"), "_").trim('_').ifEmpty { "lieu" }.take(40)
+            .replace(Regex("[^\\p{L}\\p{N}]+"), "_").trim('_').ifEmpty { "place" }.take(40)
         return "${base}_${state.date}.gpx"
     }
 
@@ -94,7 +106,7 @@ object PlaceExport {
         val dir = File(context.cacheDir, "export").apply { mkdirs() }
         dir.listFiles()?.forEach { it.delete() }
         val file = File(dir, fileName(state))
-        file.writeText(gpx(state))
+        file.writeText(gpx(context, state))
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = GPX_MIME
@@ -103,12 +115,12 @@ object PlaceExport {
             clipData = ClipData.newRawUri(file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Partager le GPX"))
+        context.startActivity(Intent.createChooser(send, context.getString(R.string.share_gpx_chooser)))
     }
 
     /** Écrit le GPX dans un document choisi par l'utilisateur. */
     fun writeGpx(context: Context, uri: Uri, state: AppState) {
-        context.contentResolver.openOutputStream(uri)?.use { it.write(gpx(state).toByteArray()) }
+        context.contentResolver.openOutputStream(uri)?.use { it.write(gpx(context, state).toByteArray()) }
     }
 
     /** Ouvre le point dans n'importe quelle application qui gère les liens geo: (OsmAnd, Organic Maps, Google Maps…). */
@@ -117,7 +129,7 @@ object PlaceExport {
         val ll = "${coord(p.lat)},${coord(p.lon)}"
         val label = Uri.encode(displayName(state))
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse("geo:$ll?q=$ll($label)"))
-        return start(context, Intent.createChooser(intent, "Ouvrir avec"))
+        return start(context, Intent.createChooser(intent, context.getString(R.string.open_with)))
     }
 
     fun openGoogleMaps(context: Context, state: AppState): Boolean {
@@ -137,7 +149,7 @@ object PlaceExport {
     fun copyCoordinates(context: Context, state: AppState) {
         val p = state.place
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Coordonnées", "${coord(p.lat)}, ${coord(p.lon)}"))
+        clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.coords), "${coord(p.lat)}, ${coord(p.lon)}"))
     }
 
     private fun displayName(state: AppState) =

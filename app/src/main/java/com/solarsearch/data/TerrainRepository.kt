@@ -1,5 +1,6 @@
 package com.solarsearch.data
 
+import com.solarsearch.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class TerrainRepository(context: Context) {
 
+    private val appContext = context.applicationContext
     private val cacheDir = File(context.cacheDir, "terrarium")
 
     /** Tuiles des lieux favoris, gardées pour l'usage hors ligne (Android ne vide pas ce dossier). */
@@ -68,7 +70,7 @@ class TerrainRepository(context: Context) {
             synchronized(grid) { grid.put(key, data) }
         }
         if (fine.size == 0 && coarse.size == 0) {
-            throw IOException("Relief indisponible : vérifiez la connexion internet")
+            throw IOException(appContext.getString(R.string.terrain_offline))
         }
 
         val context = currentCoroutineContext()
@@ -97,7 +99,7 @@ class TerrainRepository(context: Context) {
         // Tuiles fines manquantes : on comble avec le relief moins précis (zoom 10) plutôt que d'inventer un plateau.
         val coarse = TileGrid(COARSE_ZOOM)
         fetchAll(TileMath.tilesAround(lat, lon, radius, COARSE_ZOOM)) { key, data -> synchronized(coarse) { coarse.put(key, data) } }
-        if (fine.size == 0 && coarse.size == 0) throw IOException("Relief indisponible : vérifiez la connexion internet")
+        if (fine.size == 0 && coarse.size == 0) throw IOException(appContext.getString(R.string.terrain_offline))
         return LayeredElevation(listOf(fine, coarse))
     }
 

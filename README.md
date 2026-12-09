@@ -1,63 +1,70 @@
 # Cimélune
 
-**Le soleil et la lune, montagnes comprises.**
+🇬🇧 English · [🇫🇷 Français](README.fr.md) · [🇪🇸 Español](README.es.md) · [🇩🇪 Deutsch](README.de.md)
 
-Cimélune est une application Android qui montre où sont le soleil et la lune pour n'importe quel lieu, date et heure, **en tenant compte du relief**.
-Elle répond par exemple aux questions suivantes :
-- À quelle heure le soleil passera-t-il vraiment la crête ce matin ?
-- Quand la terrasse sera-t-elle à l'ombre ?
-- Quel soir la pleine lune se lèvera-t-elle juste derrière ce sommet ?
+**The sun and the moon, mountains included.**
 
-📖 **[Manuel d'utilisation](docs/MANUEL.md)**
+Cimélune is an Android app that shows where the sun and the moon are for any place, date and time, **taking the terrain into account**.
+It answers questions such as:
+- What time will the sun actually clear the ridge this morning?
+- When will the terrace fall into shade?
+- Which evening will the full moon rise right behind that summit?
+
+📖 **User guide**: [English](docs/MANUAL.en.md) · [Français](docs/MANUEL.md) · [Español](docs/MANUAL.es.md) · [Deutsch](docs/MANUAL.de.md)
+
+> ⚠️ **A personal project, entirely "vibe coded"**: all of the code was written by an AI coding assistant (Claude Code) from requests in plain language. The app has only been tested on a few devices, and there are no plans to publish it on the Play Store: to try it, you have to build it yourself (see [Building](#building)).
+
+🌐 The app is available in **English (UK and US), French, Spanish and German**. It follows the phone's language, and you can change it from the ⋮ menu.
 
 <p align="center">
-  <img src="docs/captures/carte-2d.png" width="240" alt="Carte 2D">
-  <img src="docs/captures/carte-3d.png" width="240" alt="Relief 3D">
-  <img src="docs/captures/horizon-alignement.png" width="240" alt="Horizon et alignement">
+  <img src="docs/captures/en/carte-2d.png" width="240" alt="2D map">
+  <img src="docs/captures/en/carte-3d.png" width="240" alt="3D terrain">
+  <img src="docs/captures/en/horizon-alignement.png" width="240" alt="Horizon and alignment">
 </p>
 
-## Fonctionnalités
+## Features
 
 | | |
 |---|---|
-| <img src="docs/captures/carte-2d.png" width="220"> | **Carte**<br>Courses du soleil et de la lune sur fond OpenStreetMap, directions du lever et du coucher **réels**, ombre portée à l'échelle d'un objet de 1,8 à 100 m. La carte peut suivre la boussole. |
-| <img src="docs/captures/carte-3d.png" width="220"> | **Relief 3D**<br>Le relief sur 10 km de côté, avec la carte plan ou topo plaquée dessus. Il est éclairé par le soleil de l'heure choisie, avec les ombres des montagnes, sous le dôme des courses du soleil et de la lune. |
-| <img src="docs/captures/vue-sur-place.png" width="220"> | **Vue sur place**<br>À hauteur d'homme sur le lieu, avec la silhouette des montagnes lointaines. On voit où le soleil passera derrière les crêtes. |
-| <img src="docs/captures/horizon.png" width="220"> | **Horizon**<br>Le ciel vu du lieu : profil des montagnes calculé sur 40 km avec la courbure terrestre, course du jour, solstices et lune. |
-| <img src="docs/captures/alignement.png" width="220"> | **Alignement avec un sommet**<br>On vise un sommet par son nom ou en touchant le relief. L'application liste sur 12 mois les passages du soleil et de la lune juste derrière, à l'heure près. |
-| <img src="docs/captures/heures.png" width="220"> | **Heures**<br>Lever et coucher théoriques **et avec relief**, midi solaire, passages derrière les crêtes, heure dorée et heure bleue, météo du jour, 7 jours suivants. |
-| <img src="docs/captures/lunes.png" width="220"> | **Lunes et brouillard**<br>Calendrier sur 12 mois des phases, super lunes, lunes bleues et lunes de sang, avec notifications. Matins de brouillard et de mer de nuages prévus sur 16 jours. |
-| <img src="docs/captures/recherche.png" width="220"> | **Recherche, favoris et hors ligne**<br>Autocomplétion des adresses, communes et sommets, historique et favoris. Les favoris restent consultables **sans réseau**. |
+| <img src="docs/captures/en/carte-2d.png" width="220"> | **Map**<br>Paths of the sun and the moon over OpenStreetMap, directions of the **actual** sunrise and sunset, and the cast shadow of an object from 1.8 to 100 m tall, to scale. The map can follow the compass. |
+| <img src="docs/captures/en/carte-3d.png" width="220"> | **3D terrain**<br>A 10 km square of terrain with the street or topo map draped over it. It is lit by the sun at the chosen time, with the mountains' shadows, under a dome showing the paths of the sun and the moon. |
+| <img src="docs/captures/en/vue-sur-place.png" width="220"> | **On-site view**<br>At eye level on the place, with the silhouette of distant mountains. You can see where the sun will pass behind the ridges. |
+| <img src="docs/captures/en/horizon.png" width="220"> | **Horizon**<br>The sky as seen from the place: mountain outline computed over 40 km with the Earth's curvature, the day's path, the solstices and the moon. |
+| <img src="docs/captures/en/alignement.png" width="220"> | **Alignment with a summit**<br>Pick a summit by name or by tapping the terrain. The app lists every pass of the sun and the moon right behind it over the next 12 months, to the minute. |
+| <img src="docs/captures/en/heures.png" width="220"> | **Times**<br>Theoretical sunrise and sunset **and with terrain**, solar noon, passes behind ridges, golden and blue hours, the day's weather and the next 7 days. |
+| <img src="docs/captures/en/lunes.png" width="220"> | **Moons and fog**<br>A 12-month calendar of phases, supermoons, blue moons and blood moons, with notifications. Mornings of fog and sea of clouds forecast over 16 days. |
+| <img src="docs/captures/en/recherche.png" width="220"> | **Search, favourites and offline use**<br>Autocomplete for addresses, towns and summits, history and favourites. Favourite places remain available **without a network**. |
 
-L'application propose aussi :
-- **Caméra** : la course du soleil et de la lune en réalité augmentée sur l'image de l'appareil photo.
-- **Météo** : le temps prévu à l'heure choisie, avec le brouillard et la mer de nuages, jusque dans la vue 3D.
-- **Export** : fichier GPX (IGNrando, OsmAnd…), Google Maps, Géoportail IGN.
+The app also offers:
+- **Camera**: the paths of the sun and the moon in augmented reality over the camera image.
+- **Weather**: the forecast for the chosen time, including fog and sea of clouds, down to the 3D view.
+- **Export** (⋮ menu): GPX file (OsmAnd, IGNrando…), Google Maps, Géoportail IGN.
+- **Languages** (⋮ menu): English (UK, US), French, Spanish, German; by default, the phone's language.
 
-## Structure du code
+## Code structure
 
-- `core/` : Kotlin/JVM pur, testable sans Android.
-  - `astro/SolarPosition` : algorithme de la NOAA (environ 0,01°) et réfraction.
-  - `astro/SunEvents` : événements de la journée, y compris les passages derrière le relief.
-  - `astro/MoonPosition` et `astro/MoonEvents` : position de la lune d'après Meeus (chap. 47), avec parallaxe, phase, lever et coucher.
-  - `astro/LunarCalendar` : phases, super lunes, lunes bleues, éclipses de Lune (règle de Danjon).
-  - `astro/Alignment` : passages du soleil et de la lune devant un point du relief.
-  - `terrain/` : tuiles d'altitude Terrarium, calcul d'horizon par lancer de rayons (courbure terrestre et réfraction), maillage 3D et ombres portées.
-  - `weather/` : analyse du brouillard et des mers de nuages.
-  - `export/Gpx` : écriture GPX 1.1.
-- `app/` : l'application Android.
-  - Données : tuiles, météo, géocodage, GPS, stockage hors ligne.
-  - Interface : Jetpack Compose, carte osmdroid, rendu 3D OpenGL ES 3 maison.
+- `core/`: pure Kotlin/JVM, testable without Android.
+  - `astro/SolarPosition`: NOAA algorithm (about 0.01°) and refraction.
+  - `astro/SunEvents`: the day's events, including passes behind the terrain.
+  - `astro/MoonPosition` and `astro/MoonEvents`: moon position after Meeus (ch. 47), with parallax, phase, moonrise and moonset.
+  - `astro/LunarCalendar`: phases, supermoons, blue moons, lunar eclipses (Danjon's rule).
+  - `astro/Alignment`: passes of the sun and the moon in front of a point on the terrain.
+  - `terrain/`: Terrarium elevation tiles, horizon computed by ray casting (Earth's curvature and refraction), 3D mesh and cast shadows.
+  - `weather/`: fog and sea-of-clouds analysis.
+  - `export/Gpx`: GPX 1.1 writer.
+- `app/`: the Android app. UI text lives in `res/values*/strings.xml`, generated by `tools/i18n/gen.py` from the table in `tools/i18n/strings.py`.
+  - Data: tiles, weather, geocoding, GPS, offline storage.
+  - Interface: Jetpack Compose, osmdroid map, custom OpenGL ES 3 renderer for 3D.
 
-## Sources de données (gratuites, sans clé)
+## Data sources (free, no API key)
 
-- Altitudes : AWS Terrain Tiles (format Terrarium).
-- Cartes : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), [OpenTopoMap](https://opentopomap.org) (CC-BY-SA).
-- Recherche : Géoplateforme IGN (`data.geopf.fr/geocodage/completion`) et géocodage Open-Meteo, avec repli sur le géocodeur Android.
-- Météo et fuseau horaire : [Open-Meteo](https://open-meteo.com).
+- Elevation: AWS Terrain Tiles (Terrarium format).
+- Maps: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, [OpenTopoMap](https://opentopomap.org) (CC-BY-SA).
+- Search: IGN Géoplateforme (`data.geopf.fr/geocodage/completion`) and Open-Meteo geocoding, falling back to the Android geocoder.
+- Weather and time zone: [Open-Meteo](https://open-meteo.com).
 
-## Compiler
+## Building
 
-1. Ouvrir le dossier dans Android Studio. Le SDK Android 37 est requis, et le wrapper Gradle est fourni.
-2. Lancer les tests unitaires avec `./gradlew :core:test`.
-3. Compiler avec `./gradlew assembleDebug`, ou installer sur un téléphone branché avec `./gradlew installDebug`.
+1. Open the folder in Android Studio. Android SDK 37 is required; the Gradle wrapper is included.
+2. Run the unit tests with `./gradlew :core:test`.
+3. Build with `./gradlew assembleDebug`, or install on a connected phone with `./gradlew installDebug`.

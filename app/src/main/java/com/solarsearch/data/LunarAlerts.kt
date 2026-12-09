@@ -1,5 +1,8 @@
 package com.solarsearch.data
 
+import com.solarsearch.ui.common.dayLong
+import com.solarsearch.ui.common.integer
+import com.solarsearch.ui.common.res
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,8 +32,6 @@ import com.solarsearch.ui.common.hm
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
@@ -48,7 +49,6 @@ object LunarAlerts {
     /** Lunes qui déclenchent une notification. */
     val NOTIFIED = setOf(LunarSpecial.SUPERMOON, LunarSpecial.BLOOD_MOON, LunarSpecial.PARTIAL_ECLIPSE, LunarSpecial.BLUE_MOON)
 
-    private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)
 
     /** Un créneau de notification calculé. */
     data class Slot(val id: String, val at: Instant, val title: String, val text: String)
@@ -57,7 +57,7 @@ object LunarAlerts {
     fun schedule(context: Context, place: Place, zone: ZoneId, horizon: HorizonProfile? = null, now: Instant = Instant.now()) {
         val wm = WorkManager.getInstance(context)
         wm.cancelAllWorkByTag(TAG)
-        for (slot in slots(place, zone, horizon, now)) {
+        for (slot in slots(context, place, zone, horizon, now)) {
             val request = OneTimeWorkRequestBuilder<LunarAlertWorker>()
                 .setInitialDelay(Duration.between(now, slot.at).toMillis(), TimeUnit.MILLISECONDS)
                 .setInputData(workDataOf("title" to slot.title, "text" to slot.text, "id" to slot.id))
@@ -78,31 +78,31 @@ object LunarAlerts {
         wm.cancelUniqueWork(REPLAN)
     }
 
-    fun slots(place: Place, zone: ZoneId, horizon: HorizonProfile?, now: Instant): List<Slot> {
+    fun slots(context: Context, place: Place, zone: ZoneId, horizon: HorizonProfile?, now: Instant): List<Slot> {
         val events = LunarCalendar.events(now, now.plus(Duration.ofDays(HORIZON_DAYS)), place.lat, place.lon, zone, horizon)
         return events.filter { e -> e.specials.any { it in NOTIFIED } && e.visibleFromPlace != false }
-            .flatMap { slotsFor(it, place, zone, horizon) }
+            .flatMap { slotsFor(context, it, place, zone, horizon) }
             .filter { it.at.isAfter(now) }
     }
 
-    private fun slotsFor(e: LunarEvent, place: Place, zone: ZoneId, horizon: HorizonProfile?): List<Slot> {
-        val name = title(e)
-        val where = place.name.substringBefore(',').ifBlank { "votre lieu" }
+    private fun slotsFor(context: Context, e: LunarEvent, place: Place, zone: ZoneId, horizon: HorizonProfile?): List<Slot> {
+        val name = title(context, e)
+        val where = place.name.substringBefore(',').ifBlank { context.getString(R.string.your_place) }
         val eclipse = e.eclipse
         // Moment à ne pas manquer : la phase marquante d'une éclipse, sinon le lever de la lune le jour de la pleine lune.
         val highlight: Instant
         val detail: String
         if (eclipse != null && e.specials.any { it == LunarSpecial.BLOOD_MOON || it == LunarSpecial.PARTIAL_ECLIPSE }) {
             highlight = eclipse.highlightStart
-            val phase = if (eclipse.totalStart != null) "totalité" else "phase partielle"
-            detail = "$phase ${eclipse.highlightStart.hm(zone)}–${eclipse.highlightEnd.hm(zone)}, visible depuis $where"
+            val phase = context.getString(if (eclipse.totalStart != null) R.string.totality else R.string.partial_phase)
+            detail = context.getString(R.string.eclipse_detail, phase, eclipse.highlightStart.hm(zone), eclipse.highlightEnd.hm(zone), where)
         } else {
             val day = e.time.atZone(zone).toLocalDate()
             val moonrise = MoonEvents.compute(day, zone, place.lat, place.lon, horizon).terrainMoonrise
             highlight = moonrise ?: e.time
             detail = buildString {
-                append("pleine lune à ${e.time.hm(zone)}, ${"%,d".format(Locale.FRENCH, e.distanceKm.toInt())} km")
-                if (moonrise != null) append(" · lever à ${moonrise.hm(zone)} depuis $where")
+                append(context.getString(R.string.full_detail, e.time.hm(zone), integer(e.distanceKm.toInt())))
+                if (moonrise != null) append(" · " + context.getString(R.string.moonrise_detail, moonrise.hm(zone), where))
             }
         }
         val local = highlight.atZone(zone)
@@ -110,27 +110,27 @@ object LunarAlerts {
         val morning = local.toLocalDate().atTime(8, 0).atZone(zone).toInstant()
         val hourBefore = highlight.minus(Duration.ofHours(1))
         return buildList {
-            add(Slot("${e.id}-eve", eve, "Demain : $name", "${local.format(DAY).replaceFirstChar { it.uppercase() }} — $detail"))
-            if (morning.isBefore(hourBefore)) add(Slot("${e.id}-morning", morning, "Aujourd'hui : $name", detail.replaceFirstChar { it.uppercase() }))
-            add(Slot("${e.id}-soon", hourBefore, "$name dans 1 h", detail.replaceFirstChar { it.uppercase() }))
+            add(Slot("${e.id}-eve", eve, context.getString(R.string.alert_tomorrow, name), "${local.format(dayLong()).replaceFirstChar { it.uppercase() }} — $detail"))
+            if (morning.isBefore(hourBefore)) add(Slot("${e.id}-morning", morning, context.getString(R.string.alert_today, name), detail.replaceFirstChar { it.uppercase() }))
+            add(Slot("${e.id}-soon", hourBefore, context.getString(R.string.alert_in_1h, name), detail.replaceFirstChar { it.uppercase() }))
         }
     }
 
-    fun title(e: LunarEvent): String {
-        val main = e.specials.sortedBy { it.ordinal }.joinToString(" · ") { it.label }
-        return "${e.kind.phase.symbol} ${main.ifEmpty { e.kind.label }}"
+    fun title(context: Context, e: LunarEvent): String {
+        val main = e.specials.sortedBy { it.ordinal }.joinToString(" · ") { context.getString(it.res) }
+        return "${e.kind.phase.symbol} ${main.ifEmpty { context.getString(e.kind.res) }}"
     }
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Événements lunaires", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Super lunes, lunes de sang, éclipses, lunes bleues"
+            NotificationChannel(CHANNEL, context.getString(R.string.channel_lunar), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = context.getString(R.string.channel_lunar_desc)
             }
         )
         manager.createNotificationChannel(
-            NotificationChannel(WEATHER_CHANNEL, "Brouillard et mers de nuages", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Matins de brouillard ou de mer de nuages prévus au lieu choisi"
+            NotificationChannel(WEATHER_CHANNEL, context.getString(R.string.fog_title), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = context.getString(R.string.channel_fog_desc)
             }
         )
     }

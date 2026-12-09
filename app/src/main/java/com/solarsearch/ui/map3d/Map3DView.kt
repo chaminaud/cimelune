@@ -1,5 +1,8 @@
 package com.solarsearch.ui.map3d
 
+import com.solarsearch.ui.common.hourMark
+import com.solarsearch.R
+import androidx.compose.ui.res.stringResource
 import android.opengl.GLSurfaceView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -76,6 +79,7 @@ fun Map3DView(
     // En vue sur place, le relief est à l'échelle réelle : sinon les angles vus depuis le sol seraient faux.
     val relief = if (camera.pov) 1f else exaggeration
     val context = LocalContext.current
+    val loadingFailed = stringResource(R.string.loading_failed)
     val lifecycleOwner = LocalLifecycleOwner.current
     val density = LocalDensity.current.density
     val terrainRepo = remember { TerrainRepository(context) }
@@ -140,7 +144,7 @@ fun Map3DView(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Chargement impossible"
+            error = e.message ?: loadingFailed
             progress = null
         }
     }
@@ -269,7 +273,7 @@ fun Map3DView(
                 val local = p.time.atZone(state.zone)
                 if (local.minute != 0 || p.position.apparentElevation < 1) continue
                 val pos = at(p.position.azimuth, p.position.apparentElevation) ?: continue
-                drawLabel(textMeasurer, "${local.hour}h", pos + Offset(8f, -8f), hourStyle)
+                drawLabel(textMeasurer, hourMark(local.hour), pos + Offset(8f, -8f), hourStyle)
             }
             // Lune et soleil à l'heure choisie.
             val moon = state.moon
@@ -296,7 +300,7 @@ fun Map3DView(
                 tonalElevation = 4.dp,
             ) {
                 Column(Modifier.padding(16.dp)) {
-                    Text(error ?: if (mesh == null) "Chargement du relief…" else "Chargement de la carte…")
+                    Text(error ?: stringResource(if (mesh == null) R.string.loading_terrain else R.string.loading_map))
                     progress?.let {
                         LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                     }

@@ -1,5 +1,6 @@
 package com.solarsearch.data
 
+import com.solarsearch.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -24,9 +25,9 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.floor
 import kotlin.math.max
 
-enum class MapStyle(val label: String, val attribution: String) {
-    PLAN("Plan", "© OpenStreetMap"),
-    TOPO("Topo", "© OpenStreetMap, SRTM · style © OpenTopoMap (CC-BY-SA)"),
+enum class MapStyle(val label: Int, val attribution: String) {
+    PLAN(R.string.map_plan, "© OpenStreetMap"),
+    TOPO(R.string.map_topo, "© OpenStreetMap, SRTM · style © OpenTopoMap (CC-BY-SA)"),
 }
 
 /** Image de la carte sur une zone, et son emprise en coordonnées pixel Web Mercator. */
@@ -49,6 +50,7 @@ class MapImage(
  */
 class MapTileRepository(context: Context) {
 
+    private val appContext = context.applicationContext
     private val cacheDir = File(context.cacheDir, "maptiles")
 
     /** Tuiles des lieux favoris, gardées pour l'usage hors ligne. */
@@ -107,7 +109,7 @@ class MapTileRepository(context: Context) {
             canvas.drawBitmap(bmp, Rect(0, 0, bmp.width, bmp.height), RectF(left, top, left + (tile * scale).toFloat(), top + (tile * scale).toFloat()), null)
             bmp.recycle()
         }
-        if (loaded == 0) throw IOException("Carte indisponible : vérifiez la connexion internet")
+        if (loaded == 0) throw IOException(appContext.getString(R.string.map_offline))
         MapImage(out, zoom, pxMin, pyMin, spanX, spanY)
     }
 

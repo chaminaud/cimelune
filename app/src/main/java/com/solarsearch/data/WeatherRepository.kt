@@ -47,7 +47,7 @@ class WeatherRepository(context: Context) {
                 .format(Locale.US, lat, lon, vars)
             try {
                 client.newCall(Request.Builder().url(url).header("User-Agent", "Cimelune-Android").build()).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("Météo : HTTP ${response.code}")
+                    if (!response.isSuccessful) throw IOException("Open-Meteo: HTTP ${response.code}")
                     val body = response.body.string()
                     val parsed = parse(JSONObject(body).getJSONObject("hourly"))
                     if (persist) runCatching {

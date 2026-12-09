@@ -1,5 +1,7 @@
 # Manuel d'utilisation de Cimélune
 
+🇫🇷 Français · [🇬🇧 English](MANUAL.en.md) · [🇪🇸 Español](MANUAL.es.md) · [🇩🇪 Deutsch](MANUAL.de.md)
+
 Cimélune montre où se trouvent le soleil et la lune, pour un lieu, une date et une heure, **en tenant compte des montagnes**.
 On sait ainsi à quelle heure le soleil passe réellement la crête, quand une terrasse sera à l'ombre, ou quel soir la lune se lèvera juste derrière un sommet.
 
@@ -18,7 +20,7 @@ Les captures ont été prises à Chamonix le 9 décembre 2026.
 7. [Caméra](#7-caméra)
 8. [Heures](#8-heures)
 9. [Lunes, brouillard et notifications](#9-lunes-brouillard-et-notifications)
-10. [Exporter un lieu](#10-exporter-un-lieu)
+10. [Exporter un lieu et changer de langue](#10-exporter-un-lieu-et-changer-de-langue)
 11. [Utilisation hors ligne](#11-utilisation-hors-ligne)
 12. [Questions fréquentes](#12-questions-fréquentes)
 
@@ -28,13 +30,13 @@ Les captures ont été prises à Chamonix le 9 décembre 2026.
 
 Le haut de l'écran est commun à tous les onglets.
 
-<img src="captures/heures.png" width="300" align="right" alt="Bandeau commun et onglet Heures">
+<img src="captures/fr/heures.png" width="300" align="right" alt="Bandeau commun et onglet Heures">
 
 **Ligne du lieu**
 - Nom du lieu, fuseau horaire, altitude, et état du relief (« relief pris en compte » une fois les montagnes chargées).
 - ♡ : ajoute le lieu aux favoris ou l'en retire (voir [Utilisation hors ligne](#11-utilisation-hors-ligne)).
 - 🔍 : recherche un lieu.
-- Partager : exporte le lieu (voir [Exporter un lieu](#10-exporter-un-lieu)).
+- ⋮ : exporte le lieu et change la langue (voir [chapitre 10](#10-exporter-un-lieu-et-changer-de-langue)).
 - ⊙ : utilise votre position GPS.
 
 **Date et heure**
@@ -58,7 +60,7 @@ Chaque onglet garde ses réglages et son cadrage quand on passe à un autre.
 
 ## 2. Choisir un lieu
 
-<img src="captures/recherche.png" width="300" align="right" alt="Recherche, favoris et lieux récents">
+<img src="captures/fr/recherche.png" width="300" align="right" alt="Recherche, favoris et lieux récents">
 
 **Par la recherche** (🔍)
 - Tapez quelques lettres : les suggestions arrivent pendant la frappe.
@@ -79,7 +81,7 @@ Chaque onglet garde ses réglages et son cadrage quand on passe à un autre.
 
 ## 3. Carte 2D
 
-<img src="captures/carte-2d.png" width="300" align="right" alt="Carte 2D avec les courses du soleil et de la lune">
+<img src="captures/fr/carte-2d.png" width="300" align="right" alt="Carte 2D avec les courses du soleil et de la lune">
 
 La carte OpenStreetMap montre, autour du lieu (repère rouge) :
 - **la course du soleil** : trait orange épais, avec un point par heure ;
@@ -103,7 +105,7 @@ La carte OpenStreetMap montre, autour du lieu (repère rouge) :
 
 ### Le menu ☰
 
-<img src="captures/menu-carte.png" width="300" align="right" alt="Menu de la carte">
+<img src="captures/fr/menu-carte.png" width="300" align="right" alt="Menu de la carte">
 
 Le bouton en haut à gauche indique la vue en cours (« 2D », « 3D » ou « 3D · sur place ») et ouvre le menu :
 - **Vue** : 2D, 3D ou 👁 Sur place.
@@ -120,7 +122,7 @@ Un appui à côté du menu le referme.
 
 ## 4. Relief 3D et vue sur place
 
-<img src="captures/carte-3d.png" width="300" align="right" alt="Relief 3D éclairé par le soleil">
+<img src="captures/fr/carte-3d.png" width="300" align="right" alt="Relief 3D éclairé par le soleil">
 
 ### Vue 3D
 
@@ -145,7 +147,7 @@ La caméra reste au-dessus du relief et garde le lieu en vue : si un versant le 
 
 ### Vue sur place
 
-<img src="captures/vue-sur-place.png" width="300" align="right" alt="Vue sur place, à hauteur d'homme">
+<img src="captures/fr/vue-sur-place.png" width="300" align="right" alt="Vue sur place, à hauteur d'homme">
 
 **👁 Sur place** place la caméra à hauteur d'homme, sur le lieu :
 - le relief est à l'échelle réelle, sans exagération ;
@@ -163,7 +165,7 @@ Si la météo prévoit du brouillard ou une mer de nuages à l'heure choisie, un
 
 ## 5. Horizon
 
-<img src="captures/horizon.png" width="300" align="right" alt="Diagramme d'horizon">
+<img src="captures/fr/horizon.png" width="300" align="right" alt="Diagramme d'horizon">
 
 Le diagramme représente **le ciel tel qu'on le voit depuis le lieu** :
 - en abscisse, la direction (azimut : E, SE, S, SO…) ;
@@ -189,7 +191,7 @@ Le soleil n'éclaire le lieu que lorsque sa course passe **au-dessus** du profil
 
 Trouvez les jours où **le soleil ou la lune passe juste derrière un sommet**, pour une photo ou simplement pour le spectacle.
 
-<img src="captures/alignement.png" width="300" align="right" alt="Panneau d'alignement : Mont Blanc vu de Chamonix">
+<img src="captures/fr/alignement.png" width="300" align="right" alt="Panneau d'alignement : Mont Blanc vu de Chamonix">
 
 1. Dans l'onglet **Horizon**, appuyez sur **🎯 Alignement**.
 2. Choisissez la cible :
@@ -208,7 +210,7 @@ Les passages en gras sont ceux où le disque recouvre la cible.
 
 <br clear="right">
 
-<img src="captures/horizon-alignement.png" width="300" align="right" alt="Soleil juste au-dessus du Mont Blanc">
+<img src="captures/fr/horizon-alignement.png" width="300" align="right" alt="Soleil juste au-dessus du Mont Blanc">
 
 Un **appui sur un passage** place la date et l'heure dessus. Le diagramme se centre alors sur la cible, marquée d'une **mire rouge**.
 
@@ -236,7 +238,7 @@ Il faut autoriser l'accès à l'appareil photo. Cet onglet a aussi besoin des ca
 
 ## 8. Heures
 
-<img src="captures/heures.png" width="300" align="right" alt="Onglet Heures">
+<img src="captures/fr/heures.png" width="300" align="right" alt="Onglet Heures">
 
 Les chiffres du jour choisi :
 - **Soleil** : lever et coucher **théoriques** (horizon plat) et **avec relief**, durée d'ensoleillement. Sur l'exemple, le soleil se lève à 8 h 02 en théorie, mais ne passe la montagne qu'à 12 h 08.
@@ -253,7 +255,7 @@ Les chiffres du jour choisi :
 
 ## 9. Lunes, brouillard et notifications
 
-<img src="captures/lunes.png" width="300" align="right" alt="Onglet Lunes">
+<img src="captures/fr/lunes.png" width="300" align="right" alt="Onglet Lunes">
 
 ### Calendrier lunaire
 
@@ -289,13 +291,19 @@ L'altitude de la couche est indiquée. L'interrupteur active une notification la
 
 ---
 
-## 10. Exporter un lieu
+## 10. Exporter un lieu et changer de langue
 
-Le bouton **Partager** du bandeau propose :
+<img src="captures/fr/menu-plus.png" width="300" align="right" alt="Menu ⋮ : export et langue">
+
+Le menu **⋮** du bandeau propose d'abord d'exporter le lieu :
 - **Partager un GPX** : le point, avec les directions du lever et du coucher, à ouvrir dans IGNrando, OsmAnd…
 - **Enregistrer le GPX** dans un dossier du téléphone.
 - **Ouvrir dans une app de carte**, dans **Google Maps** ou sur le **Géoportail IGN**.
 - **Copier les coordonnées**.
+
+En bas du même menu, **Langue** choisit la langue de l'application : français, anglais (britannique ou américain), espagnol ou allemand. Par défaut, Cimélune suit la langue du téléphone ; une autre langue que celles-ci donne l'anglais. En anglais américain, les heures s'affichent sur 12 heures (2:53 PM). Sur Android 13 et plus, la langue se règle aussi dans les paramètres du téléphone, à la page de l'application.
+
+<br clear="right">
 
 ---
 

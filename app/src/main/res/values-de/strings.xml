@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/i18n/gen.py depuis tools/i18n/strings.py : ne pas modifier à la main. -->
+<resources>
+    <string name="retry" formatted="false">Erneut versuchen</string>
+    <string name="close" formatted="false">Schließen</string>
+    <string name="clear" formatted="false">Löschen</string>
+    <string name="cancel" formatted="false">Abbrechen</string>
+    <string name="ok" formatted="false">OK</string>
+    <string name="language" formatted="false">Sprache</string>
+    <string name="language_system" formatted="false">Systemsprache</string>
+    <string name="more_options" formatted="false">Weitere Optionen</string>
+    <string name="tab_map" formatted="false">Karte</string>
+    <string name="tab_horizon" formatted="false">Horizont</string>
+    <string name="tab_camera" formatted="false">Kamera</string>
+    <string name="tab_hours" formatted="false">Zeiten</string>
+    <string name="tab_moons" formatted="false">Monde</string>
+    <string name="terrain_loading">Gelände wird geladen… %1$d %%</string>
+    <string name="terrain_ready">Höhe %1$s m · Gelände berücksichtigt</string>
+    <string name="fav_add" formatted="false">Zu Favoriten hinzufügen</string>
+    <string name="fav_remove" formatted="false">Aus Favoriten entfernen</string>
+    <string name="search_place" formatted="false">Ort suchen</string>
+    <string name="my_location" formatted="false">Mein Standort</string>
+    <string name="export_place" formatted="false">Ort exportieren</string>
+    <string name="share_gpx" formatted="false">GPX teilen (OsmAnd, IGNrando…)</string>
+    <string name="save_gpx" formatted="false">GPX speichern…</string>
+    <string name="open_map_app" formatted="false">In einer Karten-App öffnen</string>
+    <string name="copy_coords" formatted="false">Koordinaten kopieren</string>
+    <string name="coords_copied" formatted="false">Koordinaten kopiert</string>
+    <string name="coords" formatted="false">Koordinaten</string>
+    <string name="gpx_saved" formatted="false">GPX gespeichert</string>
+    <string name="save_failed" formatted="false">Speichern fehlgeschlagen</string>
+    <string name="no_app" formatted="false">Keine App kann diesen Link öffnen</string>
+    <string name="share_gpx_chooser" formatted="false">GPX teilen</string>
+    <string name="open_with" formatted="false">Öffnen mit</string>
+    <string name="search_hint" formatted="false">Stadt, Gipfel, Adresse…</string>
+    <string name="favorites" formatted="false">Favoriten</string>
+    <string name="recent" formatted="false">Zuletzt verwendet</string>
+    <string name="remove_history" formatted="false">Aus dem Verlauf entfernen</string>
+    <string name="offline_preparing" formatted="false">Offline-Nutzung wird vorbereitet…</string>
+    <string name="offline_ready" formatted="false">✓ Offline verfügbar</string>
+    <string name="offline_waiting" formatted="false">Offline: Warten auf Netzwerk</string>
+    <string name="search_help" formatted="false">Tippen Sie ein paar Buchstaben: Vorschläge erscheinen während der Eingabe. Das Herz fügt einen Ort zu den Favoriten hinzu.</string>
+    <string name="no_results">Keine Ergebnisse für „%1$s“</string>
+    <string name="prev_day" formatted="false">Vorheriger Tag</string>
+    <string name="next_day" formatted="false">Nächster Tag</string>
+    <string name="now_short" formatted="false">Jetzt</string>
+    <string name="pause" formatted="false">Pause</string>
+    <string name="animate_day" formatted="false">Tag abspielen</string>
+    <string name="night" formatted="false">Nacht</string>
+    <string name="visible" formatted="false">sichtbar</string>
+    <string name="sun_hidden" formatted="false">⛰ verdeckt</string>
+    <string name="moon_set_state" formatted="false">untergegangen</string>
+    <string name="moon_hidden" formatted="false">verdeckt</string>
+    <string name="clouds_pct">Wolken %1$d %%</string>
+    <string name="below_m">unter %1$d m</string>
+    <string name="sun_veiled" formatted="false">Sonne verhangen</string>
+    <string name="wx_clear" formatted="false">Klarer Himmel</string>
+    <string name="wx_mainly_clear" formatted="false">Überwiegend klar</string>
+    <string name="wx_partly" formatted="false">Teilweise bewölkt</string>
+    <string name="wx_overcast" formatted="false">Bedeckt</string>
+    <string name="wx_fog" formatted="false">Nebel</string>
+    <string name="wx_rime_fog" formatted="false">Gefrierender Nebel</string>
+    <string name="wx_drizzle" formatted="false">Nieselregen</string>
+    <string name="wx_freezing_drizzle" formatted="false">Gefrierender Nieselregen</string>
+    <string name="wx_light_rain" formatted="false">Leichter Regen</string>
+    <string name="wx_rain" formatted="false">Regen</string>
+    <string name="wx_heavy_rain" formatted="false">Starker Regen</string>
+    <string name="wx_freezing_rain" formatted="false">Gefrierender Regen</string>
+    <string name="wx_snow" formatted="false">Schnee</string>
+    <string name="wx_snow_grains" formatted="false">Schneegriesel</string>
+    <string name="wx_showers" formatted="false">Schauer</string>
+    <string name="wx_snow_showers" formatted="false">Schneeschauer</string>
+    <string name="wx_storm" formatted="false">Gewitter</string>
+    <string name="wx_storm_hail" formatted="false">Gewitter mit Hagel</string>
+    <string name="fog_kind_fog" formatted="false">Nebel</string>
+    <string name="fog_kind_sea" formatted="false">Nebelmeer</string>
+    <string name="phase_new" formatted="false">Neumond</string>
+    <string name="phase_waxing_crescent" formatted="false">Zunehmende Sichel</string>
+    <string name="phase_first_quarter" formatted="false">Erstes Viertel</string>
+    <string name="phase_waxing_gibbous" formatted="false">Zunehmender Mond</string>
+    <string name="phase_full" formatted="false">Vollmond</string>
+    <string name="phase_waning_gibbous" formatted="false">Abnehmender Mond</string>
+    <string name="phase_last_quarter" formatted="false">Letztes Viertel</string>
+    <string name="phase_waning_crescent" formatted="false">Abnehmende Sichel</string>
+    <string name="special_blood" formatted="false">Blutmond</string>
+    <string name="special_partial" formatted="false">Partielle Finsternis</string>
+    <string name="special_penumbral" formatted="false">Halbschattenfinsternis</string>
+    <string name="special_super" formatted="false">Supermond</string>
+    <string name="special_blue" formatted="false">Blauer Mond</string>
+    <string name="special_micro" formatted="false">Minimond</string>
+    <string name="body_sun" formatted="false">Sonne</string>
+    <string name="body_moon" formatted="false">Mond</string>
+    <string name="col_theoretical" formatted="false">Theoretisch</string>
+    <string name="col_terrain" formatted="false">Mit Gelände</string>
+    <string name="rise" formatted="false">Aufgang</string>
+    <string name="set" formatted="false">Untergang</string>
+    <string name="duration" formatted="false">Dauer</string>
+    <string name="polar_day" formatted="false">Polartag: Die Sonne geht nicht unter.</string>
+    <string name="polar_night" formatted="false">Polarnacht: Die Sonne geht nicht auf.</string>
+    <string name="terrain_not_loaded" formatted="false">Gelände noch nicht geladen: Die Spalte „mit Gelände“ nimmt einen flachen Horizont an.</string>
+    <string name="solar_noon" formatted="false">Sonnenmittag</string>
+    <string name="time" formatted="false">Uhrzeit</string>
+    <string name="max_elevation" formatted="false">Maximale Höhe</string>
+    <string name="azimuth" formatted="false">Azimut</string>
+    <string name="phase" formatted="false">Phase</string>
+    <string name="illuminated" formatted="false">Beleuchtet</string>
+    <string name="at_time">Um %1$s</string>
+    <string name="transit" formatted="false">Kulmination</string>
+    <string name="distance" formatted="false">Entfernung</string>
+    <string name="moon_not_daily" formatted="false">Der Mond geht nicht jeden Tag auf oder unter: Ein Ereignis kann auf den nächsten Tag fallen.</string>
+    <string name="terrain_crossings" formatted="false">Durchgänge hinter dem Gelände</string>
+    <string name="reappears" formatted="false">☀ Taucht auf</string>
+    <string name="disappears" formatted="false">⛰ Verschwindet</string>
+    <string name="weather_today" formatted="false">Wetter des Tages</string>
+    <string name="sky" formatted="false">Himmel</string>
+    <string name="clouds" formatted="false">Wolken</string>
+    <string name="visibility_short" formatted="false">Sicht</string>
+    <string name="forecast_note" formatted="false">Vorhersagen von Open-Meteo, bis zu 16 Tage.</string>
+    <string name="light" formatted="false">Licht</string>
+    <string name="morning" formatted="false">Morgen</string>
+    <string name="evening" formatted="false">Abend</string>
+    <string name="golden_hour" formatted="false">Goldene Stunde</string>
+    <string name="blue_hour" formatted="false">Blaue Stunde</string>
+    <string name="civil_twilight" formatted="false">Bürgerliche Dämmerung</string>
+    <string name="nautical_twilight" formatted="false">Nautische Dämmerung</string>
+    <string name="astro_twilight" formatted="false">Astron. Dämmerung</string>
+    <string name="next_days" formatted="false">Folgende Tage (mit Gelände)</string>
+    <string name="notify_lunar_title" formatted="false">Bei besonderen Monden benachrichtigen</string>
+    <string name="notify_lunar_desc" formatted="false">Supermond, Blutmond, partielle Finsternis, Blauer Mond: am Vorabend um 20 Uhr, am Tag selbst um 8 Uhr und etwa 1 Stunde vorher. Von hier aus unsichtbare Finsternisse werden übersprungen.</string>
+    <string name="test_notification" formatted="false">Testbenachrichtigung</string>
+    <string name="fog_title" formatted="false">Nebel und Nebelmeere</string>
+    <string name="fog_desc" formatted="false">Vorhergesagte Morgen (6–10 Uhr) für 16 Tage. Benachrichtigung am Vorabend um 20 Uhr.</string>
+    <string name="forecast_unavailable" formatted="false">Vorhersage nicht verfügbar (offline?)</string>
+    <string name="no_fog" formatted="false">Keine Nebel- oder Nebelmeer-Morgen vorhergesagt.</string>
+    <string name="layer_range">Schicht von %1$d bis %2$d m</string>
+    <string name="from_time">ab %1$s</string>
+    <string name="all_phases" formatted="false">Alle Phasen</string>
+    <string name="notable_moons" formatted="false">Besondere Monde</string>
+    <string name="moon_glossary" formatted="false">Supermond: Vollmond näher als 362.500 km · Minimond: weiter als 405.000 km · Blauer Mond: 2. Vollmond im selben Monat · Blutmond: totale Mondfinsternis.</string>
+    <string name="totality_range">Totalität %1$s–%2$s</string>
+    <string name="partial_range">partiell %1$s–%2$s</string>
+    <string name="maximum_at">Maximum %1$s</string>
+    <string name="visible_here" formatted="false">hier sichtbar</string>
+    <string name="invisible_here" formatted="false">hier nicht sichtbar</string>
+    <string name="shadow_none" formatted="false">Kein Schatten</string>
+    <string name="shadow_person" formatted="false">Person (1,8 m)</string>
+    <string name="shadow_house" formatted="false">Haus (10 m)</string>
+    <string name="shadow_tree" formatted="false">Baum, Gebäude (30 m)</string>
+    <string name="shadow_tower" formatted="false">Turm, Felswand (100 m)</string>
+    <string name="view_pov" formatted="false">3D · vor Ort</string>
+    <string name="menu_view" formatted="false">Ansicht</string>
+    <string name="on_site" formatted="false">👁 Vor Ort</string>
+    <string name="menu_paths" formatted="false">Bahnen</string>
+    <string name="menu_shadow" formatted="false">Schattenwurf</string>
+    <string name="menu_basemap" formatted="false">Kartenhintergrund</string>
+    <string name="menu_relief" formatted="false">Relief</string>
+    <string name="help" formatted="false">Hilfe</string>
+    <string name="help_pov" formatted="false">Blick vom Ort aus, in Augenhöhe\nZiehen: umsehen · Zwei Finger: zoomen\nLange drücken: zu einem anderen Punkt wechseln</string>
+    <string name="help_3d" formatted="false">Ziehen: drehen und neigen · Zwei Finger: zoomen\nLange drücken: Ort wählen\nGelbe Punkte: Sonne · weiße Punkte: Mond\nDunkle Bereiche: im Schatten des Geländes</string>
+    <string name="help_2d">Lange drücken: Ort wählen · 2 Finger: drehen\nGelb: Aufgang · Orange: Untergang · Dicke Linie: Sonne\nWeiße Striche: Mond · Schatten: Objekt von %1$s</string>
+    <string name="compass_view_follows" formatted="false">Kompass: Die Ansicht folgt Ihrer Ausrichtung</string>
+    <string name="compass_map_follows" formatted="false">Kompass: Die Karte folgt Ihrer Ausrichtung</string>
+    <string name="in_terrain_shadow" formatted="false">Im Schatten des Geländes</string>
+    <string name="map_plan" formatted="false">Straße</string>
+    <string name="map_topo" formatted="false">Topo</string>
+    <string name="loading_failed" formatted="false">Laden fehlgeschlagen</string>
+    <string name="loading_terrain" formatted="false">Gelände wird geladen…</string>
+    <string name="loading_map" formatted="false">Karte wird geladen…</string>
+    <string name="terrain_offline" formatted="false">Gelände nicht verfügbar: Internetverbindung prüfen</string>
+    <string name="map_offline" formatted="false">Karte nicht verfügbar: Internetverbindung prüfen</string>
+    <string name="terrain_error" formatted="false">Fehler beim Laden des Geländes</string>
+    <string name="alignment_chip" formatted="false">🎯 Ausrichtung</string>
+    <string name="tap_terrain_hint" formatted="false">Tippen Sie auf das Ziel im Gelände</string>
+    <string name="horizon_help" formatted="false">"Ziehen: drehen · Zwei Finger: zoomen\n— gewählter Tag   - - Sommer- (orange) / Wintersonnenwende (blau)   ··· Mond"</string>
+    <string name="align_title" formatted="false">Ausrichtung auf einen Gipfel</string>
+    <string name="align_intro" formatted="false">Wählen Sie einen Punkt im Gelände: Zieht die Sonne oder der Mond genau dahinter vorbei?</string>
+    <string name="target_info">Azimut %1$s %2$s · Höhe %3$s</string>
+    <string name="hidden_by_closer">⚠ Von hier aus durch näheres Gelände verdeckt (Horizont bei %1$s)</string>
+    <string name="tap_terrain" formatted="false">Im Gelände tippen</string>
+    <string name="search_summit" formatted="false">oder einen Gipfel suchen…</string>
+    <string name="align_searching" formatted="false">Suche über 12 Monate…</string>
+    <string name="align_none" formatted="false">Kein Durchgang innerhalb von 1,5° in den nächsten 12 Monaten.</string>
+    <string name="align_count">Durchgänge: %1$d · zum Anzeigen tippen</string>
+    <string name="rising" formatted="false">steigt</string>
+    <string name="setting" formatted="false">sinkt</string>
+    <string name="centered" formatted="false">mittig auf dem Ziel</string>
+    <string name="disc_on_target" formatted="false">Scheibe auf dem Ziel</string>
+    <string name="above">%1$s darüber</string>
+    <string name="below">%1$s darunter</string>
+    <string name="illum_pct">%1$d %% beleuchtet</string>
+    <string name="relief_at">Gelände bei %1$s (%2$s)</string>
+    <string name="camera_explain" formatted="false">Die Kameraansicht legt die Sonnenbahn über die echte Landschaft. Sie benötigt Zugriff auf die Kamera.</string>
+    <string name="allow_camera" formatted="false">Kamera erlauben</string>
+    <string name="no_sensor" formatted="false">Kein Orientierungssensor: AR-Ansicht nicht verfügbar.</string>
+    <string name="aiming">Blickrichtung: %1$s %2$s · %3$s</string>
+    <string name="sun_right">Sonne → %1$s nach rechts drehen</string>
+    <string name="sun_left">← Sonne: %1$s nach links drehen</string>
+    <string name="moon_right">Mond → %1$s rechts</string>
+    <string name="moon_left">← Mond: %1$s links</string>
+    <string name="compass_inaccurate">Kompass ungenau (±%1$d°): Bewegen Sie das Telefon in Form einer Acht.</string>
+    <string name="offline_done">%1$s: offline verfügbar</string>
+    <string name="offline_incomplete">%1$s: Offline-Vorbereitung unvollständig (Netzwerk?)</string>
+    <string name="locating" formatted="false">Standort wird ermittelt…</string>
+    <string name="location_unavailable" formatted="false">Standort nicht verfügbar</string>
+    <string name="summit_unavailable" formatted="false">Gipfelhöhe nicht verfügbar (Netzwerk?)</string>
+    <string name="test_title">Test: %1$s</string>
+    <string name="test_app" formatted="false">Cimélune-Test</string>
+    <string name="test_text" formatted="false">Benachrichtigungen zu besonderen Monden funktionieren.</string>
+    <string name="your_place" formatted="false">Ihrem Ort</string>
+    <string name="totality" formatted="false">Totalität</string>
+    <string name="partial_phase" formatted="false">partielle Phase</string>
+    <string name="eclipse_detail">%1$s %2$s–%3$s, sichtbar von %4$s</string>
+    <string name="full_detail">Vollmond um %1$s, %2$s km</string>
+    <string name="moonrise_detail">Mondaufgang um %1$s von %2$s</string>
+    <string name="alert_tomorrow">Morgen: %1$s</string>
+    <string name="alert_today">Heute: %1$s</string>
+    <string name="alert_in_1h">%1$s in 1 Stunde</string>
+    <string name="channel_lunar" formatted="false">Mondereignisse</string>
+    <string name="channel_lunar_desc" formatted="false">Supermonde, Blutmonde, Finsternisse, Blaue Monde</string>
+    <string name="channel_fog_desc" formatted="false">Vorhergesagte Nebel- oder Nebelmeer-Morgen am gewählten Ort</string>
+    <string name="fog_tomorrow" formatted="false">🌫 Morgen früh: Nebel</string>
+    <string name="sea_tomorrow" formatted="false">☁ Morgen früh: Nebelmeer</string>
+    <string name="at_place">in %1$s</string>
+    <string name="sunrise" formatted="false">Sonnenaufgang</string>
+    <string name="sunset" formatted="false">Sonnenuntergang</string>
+    <string name="moonrise" formatted="false">Mondaufgang</string>
+    <string name="moonset" formatted="false">Monduntergang</string>
+    <string name="gpx_event_line">%1$s: %2$s (Gelände: %3$s)</string>
+    <string name="gpx_noon_line">Sonnenmittag: %1$s, Höhe %2$s</string>
+    <string name="gpx_now_line">Um %1$s: Sonne %2$s, Höhe %3$s; Mond %4$s, %5$s, Höhe %6$s</string>
+</resources>

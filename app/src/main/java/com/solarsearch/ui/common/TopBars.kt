@@ -29,6 +29,9 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import android.widget.Toast
@@ -88,15 +91,15 @@ fun PlaceBar(state: AppState, vm: AppViewModel) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    state.place.name.ifEmpty { "%.4f, %.4f".format(state.place.lat, state.place.lon) },
+                    state.place.name.ifEmpty { "%.4f, %.4f".format(java.util.Locale.US, state.place.lat, state.place.lon) },
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 val terrainText = when (val t = state.terrain) {
-                    is TerrainStatus.Loading -> "Chargement du relief… ${(t.progress * 100).toInt()} %"
-                    TerrainStatus.Ready -> "Altitude ${state.horizon?.observerElevation?.toInt() ?: "?"} m · relief pris en compte"
+                    is TerrainStatus.Loading -> stringResource(R.string.terrain_loading, (t.progress * 100).toInt())
+                    TerrainStatus.Ready -> stringResource(R.string.terrain_ready, state.horizon?.observerElevation?.toInt()?.toString() ?: "?")
                     is TerrainStatus.Error -> t.message
                 }
                 Text(
@@ -109,22 +112,22 @@ fun PlaceBar(state: AppState, vm: AppViewModel) {
                 )
             }
             if (state.terrain is TerrainStatus.Error) {
-                IconButton(onClick = vm::retryTerrain) { Icon(Icons.Filled.Refresh, "Réessayer") }
+                IconButton(onClick = vm::retryTerrain) { Icon(Icons.Filled.Refresh, stringResource(R.string.retry)) }
             }
             val favorite = state.favorites.any { it.sameSpot(state.place) }
             IconButton(onClick = { vm.toggleFavorite(state.place) }) {
                 Icon(
                     if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                    if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
+                    stringResource(if (favorite) R.string.fav_remove else R.string.fav_add),
                 )
             }
-            IconButton(onClick = { searchOpen = true }) { Icon(Icons.Filled.Search, "Rechercher un lieu") }
-            ExportMenu(state)
+            IconButton(onClick = { searchOpen = true }) { Icon(Icons.Filled.Search, stringResource(R.string.search_place)) }
+            MoreMenu(state)
             IconButton(onClick = {
                 locationPermission.launch(
                     arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
                 )
-            }) { Icon(painterResource(R.drawable.ic_my_location), "Ma position") }
+            }) { Icon(painterResource(R.drawable.ic_my_location), stringResource(R.string.my_location)) }
         }
         val t = state.terrain
         if (t is TerrainStatus.Loading) {
@@ -145,36 +148,44 @@ fun PlaceBar(state: AppState, vm: AppViewModel) {
     }
 }
 
-/** Export du lieu : GPX, applications de cartographie, coordonnées. */
+/** Menu ⋮ : export du lieu (GPX, applications de cartographie, coordonnées) et langue. */
 @Composable
-private fun ExportMenu(state: AppState) {
+private fun MoreMenu(state: AppState) {
     val context = LocalContext.current
     var open by remember { mutableStateOf(false) }
+    var languageOpen by remember { mutableStateOf(false) }
     val saveGpx = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument(PlaceExport.GPX_MIME)
     ) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         runCatching { PlaceExport.writeGpx(context, uri, state) }
-            .onSuccess { Toast.makeText(context, "GPX enregistré", Toast.LENGTH_SHORT).show() }
-            .onFailure { Toast.makeText(context, "Échec de l'enregistrement", Toast.LENGTH_SHORT).show() }
+            .onSuccess { Toast.makeText(context, R.string.gpx_saved, Toast.LENGTH_SHORT).show() }
+            .onFailure { Toast.makeText(context, R.string.save_failed, Toast.LENGTH_SHORT).show() }
     }
     fun notFound(ok: Boolean) {
-        if (!ok) Toast.makeText(context, "Aucune application pour ouvrir ce lien", Toast.LENGTH_SHORT).show()
+        if (!ok) Toast.makeText(context, R.string.no_app, Toast.LENGTH_SHORT).show()
     }
 
-    IconButton(onClick = { open = true }) { Icon(Icons.Filled.Share, "Exporter le lieu") }
+    IconButton(onClick = { open = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options)) }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        Text(
+            stringResource(R.string.export_place),
+            Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+        )
         DropdownMenuItem(
-            text = { Text("Partager un GPX (IGNrando, OsmAnd…)") },
+            leadingIcon = { Icon(Icons.Filled.Share, null) },
+            text = { Text(stringResource(R.string.share_gpx)) },
             onClick = { open = false; PlaceExport.shareGpx(context, state) },
         )
         DropdownMenuItem(
-            text = { Text("Enregistrer le GPX…") },
+            text = { Text(stringResource(R.string.save_gpx)) },
             onClick = { open = false; saveGpx.launch(PlaceExport.fileName(state)) },
         )
         HorizontalDivider()
         DropdownMenuItem(
-            text = { Text("Ouvrir dans une app de carte") },
+            text = { Text(stringResource(R.string.open_map_app)) },
             onClick = { open = false; notFound(PlaceExport.openGeo(context, state)) },
         )
         DropdownMenuItem(
@@ -187,14 +198,54 @@ private fun ExportMenu(state: AppState) {
         )
         HorizontalDivider()
         DropdownMenuItem(
-            text = { Text("Copier les coordonnées") },
+            text = { Text(stringResource(R.string.copy_coords)) },
             onClick = {
                 open = false
                 PlaceExport.copyCoordinates(context, state)
-                Toast.makeText(context, "Coordonnées copiées", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, R.string.coords_copied, Toast.LENGTH_SHORT).show()
             },
         )
+        HorizontalDivider()
+        val current = AppLanguage.current()
+        DropdownMenuItem(
+            leadingIcon = { Icon(painterResource(R.drawable.ic_language), null) },
+            text = {
+                Text(
+                    stringResource(R.string.language) + " · " +
+                        (AppLanguage.choices.firstOrNull { it.first == current }?.second ?: stringResource(R.string.language_system))
+                )
+            },
+            onClick = { open = false; languageOpen = true },
+        )
     }
+    if (languageOpen) LanguageDialog { languageOpen = false }
+}
+
+/** Choix de la langue : celle du système ou l'une des langues de l'application. */
+@Composable
+private fun LanguageDialog(onDismiss: () -> Unit) {
+    val current = AppLanguage.current()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.language)) },
+        text = {
+            Column {
+                (listOf("" to stringResource(R.string.language_system)) + AppLanguage.choices).forEach { (tag, name) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onDismiss(); if (tag != current) AppLanguage.set(tag) }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = tag == current, onClick = null)
+                        Text(name, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable
@@ -212,7 +263,7 @@ private fun SearchDialog(
     fun isFav(p: Place) = state.favorites.any { it.sameSpot(p) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rechercher un lieu") },
+        title = { Text(stringResource(R.string.search_place)) },
         text = {
             Column {
                 OutlinedTextField(
@@ -222,13 +273,13 @@ private fun SearchDialog(
                         onSearch(it, false)
                     },
                     singleLine = true,
-                    placeholder = { Text("Ville, sommet, adresse…") },
+                    placeholder = { Text(stringResource(R.string.search_hint)) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { onSearch(query, true) }),
                     trailingIcon = {
                         if (state.searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                         else if (query.isNotEmpty()) IconButton(onClick = { query = ""; onSearch("", true) }) {
-                            Icon(Icons.Filled.Clear, "Effacer")
+                            Icon(Icons.Filled.Clear, stringResource(R.string.clear))
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -236,7 +287,7 @@ private fun SearchDialog(
                 LazyColumn(Modifier.heightIn(max = 380.dp)) {
                     if (typing) {
                         if (state.searchResults.isEmpty() && !state.searching) {
-                            item { state.message?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall) } }
+                            item { state.searchMessage?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall) } }
                         }
                         items(state.searchResults) { place ->
                             PlaceRow(place, null, onPick) {
@@ -245,12 +296,12 @@ private fun SearchDialog(
                         }
                     } else {
                         if (state.favorites.isNotEmpty()) {
-                            item { SectionTitle("Favoris") }
+                            item { SectionTitle(stringResource(R.string.favorites)) }
                             items(state.favorites) { place ->
                                 val status = when (place.key) {
-                                    in state.offlinePreparing -> "Préparation hors ligne…"
-                                    in state.offlineReady -> "✓ Disponible hors ligne"
-                                    else -> "Hors ligne : en attente du réseau"
+                                    in state.offlinePreparing -> stringResource(R.string.offline_preparing)
+                                    in state.offlineReady -> stringResource(R.string.offline_ready)
+                                    else -> stringResource(R.string.offline_waiting)
                                 }
                                 PlaceRow(place, Icons.Filled.Favorite, onPick, subtitle = status) {
                                     FavoriteButton(true) { onToggleFavorite(place) }
@@ -260,22 +311,21 @@ private fun SearchDialog(
                         if (state.history.isNotEmpty()) {
                             item {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    SectionTitle("Récents", Modifier.weight(1f))
-                                    TextButton(onClick = onClearHistory) { Text("Effacer") }
+                                    SectionTitle(stringResource(R.string.recent), Modifier.weight(1f))
+                                    TextButton(onClick = onClearHistory) { Text(stringResource(R.string.clear)) }
                                 }
                             }
                             items(state.history) { place ->
                                 PlaceRow(place, null, onPick, leadingRes = R.drawable.ic_history) {
                                     FavoriteButton(isFav(place)) { onToggleFavorite(place) }
-                                    IconButton(onClick = { onRemoveHistory(place) }) { Icon(Icons.Filled.Close, "Retirer de l'historique") }
+                                    IconButton(onClick = { onRemoveHistory(place) }) { Icon(Icons.Filled.Close, stringResource(R.string.remove_history)) }
                                 }
                             }
                         }
                         if (state.favorites.isEmpty() && state.history.isEmpty()) {
                             item {
                                 Text(
-                                    "Tapez quelques lettres : les suggestions s'affichent au fil de la saisie. " +
-                                        "Le cœur ajoute un lieu aux favoris.",
+                                    stringResource(R.string.search_help),
                                     Modifier.padding(top = 12.dp),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -286,7 +336,7 @@ private fun SearchDialog(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }
 
@@ -305,7 +355,7 @@ private fun FavoriteButton(favorite: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(
             if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
+            stringResource(if (favorite) R.string.fav_remove else R.string.fav_add),
             tint = if (favorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -331,7 +381,7 @@ private fun PlaceRow(
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
-                place.name.ifEmpty { "%.4f, %.4f".format(place.lat, place.lon) },
+                place.name.ifEmpty { "%.4f, %.4f".format(java.util.Locale.US, place.lat, place.lon) },
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -349,27 +399,28 @@ private fun PlaceRow(
 @Composable
 fun DateTimeBar(state: AppState, vm: AppViewModel) {
     var pickerOpen by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val sun = state.sun
     val visible = state.isVisible(sun)
 
     Column(Modifier.padding(horizontal = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { vm.shiftMonths(-1) }) { Text("«") }
-            IconButton(onClick = { vm.shiftDays(-1) }) { Icon(Icons.Filled.KeyboardArrowLeft, "Jour précédent") }
+            IconButton(onClick = { vm.shiftDays(-1) }) { Icon(Icons.Filled.KeyboardArrowLeft, stringResource(R.string.prev_day)) }
             Text(
-                state.date.format(DATE_LONG),
+                state.date.format(dateLong()),
                 Modifier.weight(1f).clickable { pickerOpen = true },
                 style = MaterialTheme.typography.titleSmall,
                 maxLines = 1,
             )
-            IconButton(onClick = { vm.shiftDays(1) }) { Icon(Icons.Filled.KeyboardArrowRight, "Jour suivant") }
+            IconButton(onClick = { vm.shiftDays(1) }) { Icon(Icons.Filled.KeyboardArrowRight, stringResource(R.string.next_day)) }
             TextButton(onClick = { vm.shiftMonths(1) }) { Text("»") }
-            TextButton(onClick = vm::now) { Text("Maint.") }
+            TextButton(onClick = vm::now) { Text(stringResource(R.string.now_short)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = vm::togglePlay) {
-                if (state.playing) Icon(painterResource(R.drawable.ic_pause), "Pause")
-                else Icon(Icons.Filled.PlayArrow, "Animer la journée")
+                if (state.playing) Icon(painterResource(R.drawable.ic_pause), stringResource(R.string.pause))
+                else Icon(Icons.Filled.PlayArrow, stringResource(R.string.animate_day))
             }
             Text(minuteLabel(state.minuteOfDay), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.width(8.dp))
@@ -391,9 +442,9 @@ fun DateTimeBar(state: AppState, vm: AppViewModel) {
                     Text("h ${degrees(sun.apparentElevation)}", style = MaterialTheme.typography.bodyMedium)
                     Text(
                         when {
-                            sun.apparentElevation < -0.833 -> "nuit"
-                            visible -> "visible"
-                            else -> "⛰ masqué"
+                            sun.apparentElevation < -0.833 -> stringResource(R.string.night)
+                            visible -> stringResource(R.string.visible)
+                            else -> stringResource(R.string.sun_hidden)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
@@ -405,10 +456,10 @@ fun DateTimeBar(state: AppState, vm: AppViewModel) {
                     Text("${moon.phase.symbol} ${degrees(moon.azimuth)} ${cardinal(moon.azimuth)}", style = MaterialTheme.typography.bodySmall)
                     Text("h ${degrees(moon.apparentElevation)}", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "${(moon.illumination * 100).toInt()} % · " + when {
-                            moon.apparentElevation + moon.semiDiameter < 0 -> "couchée"
-                            moonVisible -> "visible"
-                            else -> "masquée"
+                        "${percent((moon.illumination * 100).toInt())} · " + when {
+                            moon.apparentElevation + moon.semiDiameter < 0 -> stringResource(R.string.moon_set_state)
+                            moonVisible -> stringResource(R.string.visible)
+                            else -> stringResource(R.string.moon_hidden)
                         },
                         style = MaterialTheme.typography.bodySmall,
                     )
@@ -418,15 +469,18 @@ fun DateTimeBar(state: AppState, vm: AppViewModel) {
                     // Le soleil géométriquement visible peut être caché par le brouillard ou une couverture épaisse.
                     val veiled = sun.apparentElevation > -0.833 && visible &&
                         (fog?.kind == FogKind.FOG || w.cloudCover >= 85)
+                    val wxText = context.weatherText(w.code)
+                    val cloudText = stringResource(R.string.clouds_pct, w.cloudCover.toInt())
+                    val fogText = fog?.let { f ->
+                        stringResource(f.kind.res) + (f.layer?.takeIf { f.kind == FogKind.SEA_OF_CLOUDS }
+                            ?.let { l -> " " + stringResource(R.string.below_m, l.topM.toInt()) } ?: "")
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text(
                             buildString {
-                                append("${WeatherAnalysis.symbol(w.code)} ${WeatherAnalysis.describe(w.code)}")
-                                append(" · nuages ${w.cloudCover.toInt()} %")
-                                fog?.let { f ->
-                                    append(" · ${f.kind.label}")
-                                    f.layer?.let { l -> append(if (f.kind == FogKind.SEA_OF_CLOUDS) " sous ${l.topM.toInt()} m" else "") }
-                                }
+                                append("${WeatherAnalysis.symbol(w.code)} $wxText")
+                                append(" · $cloudText")
+                                fogText?.let { append(" · $it") }
                             },
                             style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
@@ -435,7 +489,7 @@ fun DateTimeBar(state: AppState, vm: AppViewModel) {
                         )
                         if (veiled) {
                             Text(
-                                "soleil voilé",
+                                stringResource(R.string.sun_veiled),
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
                             )
@@ -456,9 +510,9 @@ fun DateTimeBar(state: AppState, vm: AppViewModel) {
                 TextButton(onClick = {
                     pickerState.selectedDateMillis?.let { vm.setDate(LocalDate.ofEpochDay(it / 86_400_000L)) }
                     pickerOpen = false
-                }) { Text("OK") }
+                }) { Text(stringResource(R.string.ok)) }
             },
-            dismissButton = { TextButton(onClick = { pickerOpen = false }) { Text("Annuler") } },
+            dismissButton = { TextButton(onClick = { pickerOpen = false }) { Text(stringResource(R.string.cancel)) } },
         ) {
             DatePicker(state = pickerState)
         }

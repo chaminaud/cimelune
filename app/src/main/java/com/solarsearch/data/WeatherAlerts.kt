@@ -1,5 +1,7 @@
 package com.solarsearch.data
 
+import com.solarsearch.ui.common.dayLong
+import com.solarsearch.R
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -15,8 +17,6 @@ import com.solarsearch.core.weather.WeatherEvent
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Notifications la veille à 20 h des matins de brouillard ou de mer de nuages prévus. */
@@ -24,24 +24,25 @@ object WeatherAlerts {
 
     private const val TAG = "fog-alert"
     private const val CHECK = "fog-check"
-    private val DAY = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)
 
     fun schedule(context: Context, events: List<WeatherEvent>, place: Place, zone: ZoneId, now: Instant = Instant.now()) {
         val wm = WorkManager.getInstance(context)
         wm.cancelAllWorkByTag(TAG)
-        val where = place.name.substringBefore(',').ifBlank { "votre lieu" }
+        val where = place.name.substringBefore(',').ifBlank { context.getString(R.string.your_place) }
         for (e in events) {
             val at = e.date.minusDays(1).atTime(20, 0).atZone(zone).toInstant()
             if (!at.isAfter(now)) continue
-            val title = when (e.kind) {
-                FogKind.FOG -> "🌫 Demain matin : brouillard"
-                FogKind.SEA_OF_CLOUDS -> "☁ Demain matin : mer de nuages"
-            }
+            val title = context.getString(
+                when (e.kind) {
+                    FogKind.FOG -> R.string.fog_tomorrow
+                    FogKind.SEA_OF_CLOUDS -> R.string.sea_tomorrow
+                }
+            )
             val text = buildString {
-                append(e.date.format(DAY).replaceFirstChar { it.uppercase() })
-                append(" à $where")
+                append(e.date.format(dayLong()).replaceFirstChar { it.uppercase() })
+                append(" " + context.getString(R.string.at_place, where))
                 e.layer?.let {
-                    append(" · couche de ${it.bottomM.toInt()} à ${it.topM.toInt()} m")
+                    append(" · " + context.getString(R.string.layer_range, it.bottomM.toInt(), it.topM.toInt()))
                 }
             }
             val request = OneTimeWorkRequestBuilder<LunarAlertWorker>()

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par tools/i18n/gen.py depuis tools/i18n/strings.py : ne pas modifier à la main. -->
+<resources>
+    <string name="fav_add" formatted="false">Add to favourites</string>
+    <string name="fav_remove" formatted="false">Remove from favourites</string>
+    <string name="favorites" formatted="false">Favourites</string>
+    <string name="search_help" formatted="false">Type a few letters: suggestions appear as you type. The heart adds a place to your favourites.</string>
+    <string name="centered" formatted="false">centred on the target</string>
+    <string name="disc_on_target" formatted="false">disc on the target</string>
+</resources>

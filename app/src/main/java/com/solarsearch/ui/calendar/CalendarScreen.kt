@@ -1,5 +1,12 @@
 package com.solarsearch.ui.calendar
 
+import com.solarsearch.ui.common.monthYear
+import com.solarsearch.ui.common.dayOfMonth
+import com.solarsearch.ui.common.integer
+import com.solarsearch.ui.common.res
+import com.solarsearch.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -32,7 +39,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,10 +53,7 @@ import com.solarsearch.ui.common.hm
 import java.time.Instant
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.FRENCH)
-private val DAY = DateTimeFormatter.ofPattern("EEE d", Locale.FRENCH)
 
 /** Calendrier des phases et des lunes remarquables sur 12 mois, avec les notifications. */
 @Composable
@@ -93,10 +96,9 @@ fun CalendarScreen(
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Me prévenir des lunes remarquables", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.notify_lunar_title), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Super lune, lune de sang, éclipse partielle, lune bleue : la veille à 20 h, " +
-                                    "le jour même à 8 h et environ 1 h avant. Les éclipses invisibles depuis le lieu sont ignorées.",
+                                stringResource(R.string.notify_lunar_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -104,7 +106,7 @@ fun CalendarScreen(
                         Switch(checked = state.notifyLunar, onCheckedChange = enabler(onNotifyChange))
                     }
                     if (BuildConfig.DEBUG) {
-                        TextButton(onClick = onTestNotification) { Text("Notification de test") }
+                        TextButton(onClick = onTestNotification) { Text(stringResource(R.string.test_notification)) }
                     }
                 }
             }
@@ -114,9 +116,9 @@ fun CalendarScreen(
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Brouillard et mers de nuages", style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.fog_title), style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "Matins prévus (6 h – 10 h) sur 16 jours. Notification la veille à 20 h.",
+                                stringResource(R.string.fog_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -125,12 +127,12 @@ fun CalendarScreen(
                     }
                     when {
                         state.weather.isEmpty() -> Text(
-                            "Prévisions indisponibles (hors ligne ?)",
+                            stringResource(R.string.forecast_unavailable),
                             Modifier.padding(top = 8.dp),
                             style = MaterialTheme.typography.bodySmall,
                         )
                         state.weatherEvents.isEmpty() -> Text(
-                            "Aucun matin de brouillard ni de mer de nuages prévu.",
+                            stringResource(R.string.no_fog),
                             Modifier.padding(top = 8.dp),
                             style = MaterialTheme.typography.bodySmall,
                         )
@@ -144,18 +146,18 @@ fun CalendarScreen(
                             ) {
                                 Text(if (w.kind == FogKind.FOG) "🌫" else "☁", fontSize = 24.sp, modifier = Modifier.width(40.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(w.kind.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(w.kind.res), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                                     w.layer?.let {
                                         Text(
-                                            "couche de ${it.bottomM.toInt()} à ${it.topM.toInt()} m",
+                                            stringResource(R.string.layer_range, it.bottomM.toInt(), it.topM.toInt()),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Text(w.time.atZone(state.zone).format(DAY), style = MaterialTheme.typography.bodyMedium)
-                                    Text("dès ${w.time.hm(state.zone)}", style = MaterialTheme.typography.bodySmall)
+                                    Text(w.time.atZone(state.zone).format(dayOfMonth()), style = MaterialTheme.typography.bodyMedium)
+                                    Text(stringResource(R.string.from_time, w.time.hm(state.zone)), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }
@@ -165,8 +167,8 @@ fun CalendarScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = !specialOnly, onClick = { specialOnly = false }, label = { Text("Toutes les phases") })
-                FilterChip(selected = specialOnly, onClick = { specialOnly = true }, label = { Text("Lunes remarquables") })
+                FilterChip(selected = !specialOnly, onClick = { specialOnly = false }, label = { Text(stringResource(R.string.all_phases)) })
+                FilterChip(selected = specialOnly, onClick = { specialOnly = true }, label = { Text(stringResource(R.string.notable_moons)) })
             }
         }
         if (state.lunarEvents.isEmpty()) {
@@ -179,7 +181,7 @@ fun CalendarScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(vertical = 8.dp)) {
                         Text(
-                            month.format(MONTH).replaceFirstChar { it.uppercase() },
+                            month.format(monthYear()).replaceFirstChar { it.uppercase() },
                             Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
@@ -191,8 +193,7 @@ fun CalendarScreen(
         }
         item {
             Text(
-                "Super lune : pleine lune à moins de 362 500 km · micro lune : au-delà de 405 000 km · " +
-                    "lune bleue : 2ᵉ pleine lune d'un même mois · lune de sang : éclipse totale de Lune.",
+                stringResource(R.string.moon_glossary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -216,20 +217,20 @@ private fun EventRow(e: LunarEvent, state: AppState, onPick: (Instant) -> Unit) 
         Text(e.kind.phase.symbol, fontSize = 26.sp, modifier = Modifier.width(40.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                if (special) e.specials.sortedBy { it.ordinal }.joinToString(" · ") { it.label } else e.kind.label,
+                if (special) e.specials.sortedBy { it.ordinal }.map { stringResource(it.res) }.joinToString(" · ") else stringResource(e.kind.res),
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = if (special) FontWeight.Bold else null,
                 color = if (LunarSpecial.BLOOD_MOON in e.specials) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             val details = buildList {
-                if (special) add(e.kind.label)
+                if (special) add(stringResource(e.kind.res))
                 e.eclipse?.let { ec ->
-                    if (ec.totalStart != null) add("totalité ${ec.totalStart.hm(zone)}–${ec.totalEnd.hm(zone)}")
-                    else if (ec.partialStart != null) add("partielle ${ec.partialStart.hm(zone)}–${ec.partialEnd.hm(zone)}")
-                    else add("maximum ${ec.maximum.hm(zone)}")
-                    add(if (e.visibleFromPlace == true) "visible ici" else "invisible ici")
+                    if (ec.totalStart != null) add(stringResource(R.string.totality_range, ec.totalStart.hm(zone), ec.totalEnd.hm(zone)))
+                    else if (ec.partialStart != null) add(stringResource(R.string.partial_range, ec.partialStart.hm(zone), ec.partialEnd.hm(zone)))
+                    else add(stringResource(R.string.maximum_at, ec.maximum.hm(zone)))
+                    add(stringResource(if (e.visibleFromPlace == true) R.string.visible_here else R.string.invisible_here))
                 }
-                if (e.kind.name == "FULL_MOON") add("%,d km".format(Locale.FRENCH, e.distanceKm.toInt()))
+                if (e.kind.name == "FULL_MOON") add("${integer(e.distanceKm.toInt())} km")
             }
             if (details.isNotEmpty()) {
                 Text(
@@ -240,7 +241,7 @@ private fun EventRow(e: LunarEvent, state: AppState, onPick: (Instant) -> Unit) 
             }
         }
         Column(horizontalAlignment = Alignment.End) {
-            Text(local.format(DAY), style = MaterialTheme.typography.bodyMedium)
+            Text(local.format(dayOfMonth()), style = MaterialTheme.typography.bodyMedium)
             Text(e.time.hm(zone), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

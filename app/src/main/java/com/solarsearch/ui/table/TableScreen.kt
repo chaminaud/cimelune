@@ -1,5 +1,12 @@
 package com.solarsearch.ui.table
 
+import com.solarsearch.ui.common.weatherText
+import com.solarsearch.ui.common.integer
+import com.solarsearch.ui.common.percent
+import com.solarsearch.ui.common.res
+import com.solarsearch.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +32,7 @@ import com.solarsearch.core.astro.LunarPosition
 import com.solarsearch.core.astro.SolarPosition
 import com.solarsearch.core.weather.WeatherAnalysis
 import com.solarsearch.ui.AppState
-import com.solarsearch.ui.common.DATE_SHORT
+import com.solarsearch.ui.common.dateShort
 import com.solarsearch.ui.common.cardinal
 import com.solarsearch.ui.common.degrees
 import com.solarsearch.ui.common.hm
@@ -55,53 +62,53 @@ fun TableScreen(state: AppState) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Section("Soleil") {
-                Header("", "Théorique", "Avec relief")
-                Row3("Lever", e.sunrise.hm(zone), e.terrainSunrise.hm(zone))
+            Section(stringResource(R.string.body_sun)) {
+                Header("", stringResource(R.string.col_theoretical), stringResource(R.string.col_terrain))
+                Row3(stringResource(R.string.rise), e.sunrise.hm(zone), e.terrainSunrise.hm(zone))
                 Row3("", az(e.sunrise), az(e.terrainSunrise), small = true)
-                Row3("Coucher", e.sunset.hm(zone), e.terrainSunset.hm(zone))
+                Row3(stringResource(R.string.set), e.sunset.hm(zone), e.terrainSunset.hm(zone))
                 Row3("", az(e.sunset), az(e.terrainSunset), small = true)
-                Row3("Durée", e.daylight.hoursMinutes(), e.sunshine.hoursMinutes())
+                Row3(stringResource(R.string.duration), e.daylight.hoursMinutes(), e.sunshine.hoursMinutes())
                 when (e.kind) {
-                    DayKind.POLAR_DAY -> Note("Jour polaire : le soleil ne se couche pas.")
-                    DayKind.POLAR_NIGHT -> Note("Nuit polaire : le soleil ne se lève pas.")
+                    DayKind.POLAR_DAY -> Note(stringResource(R.string.polar_day))
+                    DayKind.POLAR_NIGHT -> Note(stringResource(R.string.polar_night))
                     DayKind.NORMAL -> Unit
                 }
-                if (state.horizon == null) Note("Relief pas encore chargé : la colonne « avec relief » suppose un horizon plat.")
+                if (state.horizon == null) Note(stringResource(R.string.terrain_not_loaded))
             }
         }
         item {
-            Section("Midi solaire") {
-                Row2("Heure", e.solarNoon.hm(zone))
-                Row2("Hauteur maximale", degrees(e.noonElevation))
-                Row2("Azimut", "${degrees(e.noonAzimuth)} ${cardinal(e.noonAzimuth)}")
+            Section(stringResource(R.string.solar_noon)) {
+                Row2(stringResource(R.string.time), e.solarNoon.hm(zone))
+                Row2(stringResource(R.string.max_elevation), degrees(e.noonElevation))
+                Row2(stringResource(R.string.azimuth), "${degrees(e.noonAzimuth)} ${cardinal(e.noonAzimuth)}")
             }
         }
         state.moonDay?.let { m ->
             item {
-                Section("Lune") {
+                Section(stringResource(R.string.body_moon)) {
                     val now = state.moon
-                    Row2("Phase", "${now.phase.symbol} ${now.phase.label}")
-                    Row2("Éclairée", "${(now.illumination * 100).toInt()} %")
-                    Row2("À ${state.dateTime.toLocalTime()}", "${degrees(now.azimuth, 0)} ${cardinal(now.azimuth)} · ${degrees(now.apparentElevation)}")
-                    Header("", "Théorique", "Avec relief")
-                    Row3("Lever", m.moonrise.hm(zone), m.terrainMoonrise.hm(zone))
+                    Row2(stringResource(R.string.phase), "${now.phase.symbol} ${stringResource(now.phase.res)}")
+                    Row2(stringResource(R.string.illuminated), percent((now.illumination * 100).toInt()))
+                    Row2(stringResource(R.string.at_time, state.dateTime.toLocalTime().hm()), "${degrees(now.azimuth, 0)} ${cardinal(now.azimuth)} · ${degrees(now.apparentElevation)}")
+                    Header("", stringResource(R.string.col_theoretical), stringResource(R.string.col_terrain))
+                    Row3(stringResource(R.string.rise), m.moonrise.hm(zone), m.terrainMoonrise.hm(zone))
                     Row3("", moonAz(m.moonrise), moonAz(m.terrainMoonrise), small = true)
-                    Row3("Coucher", m.moonset.hm(zone), m.terrainMoonset.hm(zone))
+                    Row3(stringResource(R.string.set), m.moonset.hm(zone), m.terrainMoonset.hm(zone))
                     Row3("", moonAz(m.moonset), moonAz(m.terrainMoonset), small = true)
-                    Row2("Culmination", "${m.transit.hm(zone)} · ${degrees(m.transitElevation)}")
-                    Row2("Distance", "%,d km".format(now.distanceKm.toInt()).replace(',', ' '))
+                    Row2(stringResource(R.string.transit), "${m.transit.hm(zone)} · ${degrees(m.transitElevation)}")
+                    Row2(stringResource(R.string.distance), "${integer(now.distanceKm.toInt())} km")
                     if (m.moonrise == null || m.moonset == null) {
-                        Note("La lune ne se lève ou ne se couche pas chaque jour : un événement peut tomber le lendemain.")
+                        Note(stringResource(R.string.moon_not_daily))
                     }
                 }
             }
         }
         if (e.terrainCrossings.size > 2 || (e.terrainCrossings.isNotEmpty() && e.visibleAtStart)) {
             item {
-                Section("Passages derrière le relief") {
+                Section(stringResource(R.string.terrain_crossings)) {
                     e.terrainCrossings.forEach { c ->
-                        Row2(if (c.rising) "☀ Réapparaît" else "⛰ Disparaît", "${c.time.hm(zone)}  ${az(c.time)}")
+                        Row2(stringResource(if (c.rising) R.string.reappears else R.string.disappears), "${c.time.hm(zone)}  ${az(c.time)}")
                     }
                 }
             }
@@ -109,19 +116,19 @@ fun TableScreen(state: AppState) {
         val dayWeather = state.weather.filter { it.time.atZone(zone).toLocalDate() == state.date }
         if (dayWeather.isNotEmpty()) {
             item {
-                Section("Météo du jour") {
-                    Header("", "Ciel", "Nuages", "Visib.")
+                Section(stringResource(R.string.weather_today)) {
+                    Header("", stringResource(R.string.sky), stringResource(R.string.clouds), stringResource(R.string.visibility_short))
                     dayWeather.filter { it.time.atZone(zone).hour % 2 == 0 }.forEach { w ->
                         val fog = WeatherAnalysis.fog(w, state.horizon?.observerElevation, state.groundM)
                         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                             Text(w.time.hm(zone), Modifier.weight(1.3f), style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                fog?.kind?.let { "🌫 ${it.label}" } ?: "${WeatherAnalysis.symbol(w.code)} ${WeatherAnalysis.describe(w.code)}",
+                                fog?.kind?.let { "🌫 ${stringResource(it.res)}" } ?: "${WeatherAnalysis.symbol(w.code)} ${LocalContext.current.weatherText(w.code)}",
                                 Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                             )
-                            Text("${w.cloudCover.toInt()} %", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text(percent(w.cloudCover.toInt()), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                             Text(
                                 w.visibilityM?.let { if (it >= 10_000) "> 10 km" else if (it >= 1_000) "${(it / 1000).toInt()} km" else "${it.toInt()} m" } ?: "—",
                                 Modifier.weight(1f),
@@ -129,23 +136,23 @@ fun TableScreen(state: AppState) {
                             )
                         }
                     }
-                    Note("Prévisions Open-Meteo, jusqu'à 16 jours.")
+                    Note(stringResource(R.string.forecast_note))
                 }
             }
         }
         item {
-            Section("Lumière") {
-                Header("", "Matin", "Soir")
-                Row3("Golden hour", e.goldenMorning.hm(zone), e.goldenEvening.hm(zone))
-                Row3("Blue hour", e.blueMorning.hm(zone), e.blueEvening.hm(zone))
-                Row3("Crépuscule civil", e.civilDawn.hm(zone), e.civilDusk.hm(zone))
-                Row3("Crépuscule nautique", e.nauticalDawn.hm(zone), e.nauticalDusk.hm(zone))
-                Row3("Crépuscule astro.", e.astronomicalDawn.hm(zone), e.astronomicalDusk.hm(zone))
+            Section(stringResource(R.string.light)) {
+                Header("", stringResource(R.string.morning), stringResource(R.string.evening))
+                Row3(stringResource(R.string.golden_hour), e.goldenMorning.hm(zone), e.goldenEvening.hm(zone))
+                Row3(stringResource(R.string.blue_hour), e.blueMorning.hm(zone), e.blueEvening.hm(zone))
+                Row3(stringResource(R.string.civil_twilight), e.civilDawn.hm(zone), e.civilDusk.hm(zone))
+                Row3(stringResource(R.string.nautical_twilight), e.nauticalDawn.hm(zone), e.nauticalDusk.hm(zone))
+                Row3(stringResource(R.string.astro_twilight), e.astronomicalDawn.hm(zone), e.astronomicalDusk.hm(zone))
             }
         }
         item {
-            Section("Jours suivants (avec relief)") {
-                Header("", "Lever", "Coucher", "Soleil")
+            Section(stringResource(R.string.next_days)) {
+                Header("", stringResource(R.string.rise), stringResource(R.string.set), stringResource(R.string.body_sun))
                 state.week.forEach { d -> WeekRow(d) }
             }
         }
@@ -155,7 +162,7 @@ fun TableScreen(state: AppState) {
 @Composable
 private fun WeekRow(d: DayEvents) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(d.date.format(DATE_SHORT), Modifier.weight(1.3f), style = MaterialTheme.typography.bodyMedium)
+        Text(d.date.format(dateShort()), Modifier.weight(1.3f), style = MaterialTheme.typography.bodyMedium)
         Text(d.terrainSunrise.hm(d.zone), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(d.terrainSunset.hm(d.zone), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         Text(d.sunshine.hoursMinutes(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

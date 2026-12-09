@@ -3,7 +3,7 @@ package com.solarsearch
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -13,7 +13,7 @@ import com.solarsearch.ui.AppViewModel
 import com.solarsearch.ui.theme.SolarSearchTheme
 import org.osmdroid.config.Configuration
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private val viewModel: AppViewModel by viewModels()
 
