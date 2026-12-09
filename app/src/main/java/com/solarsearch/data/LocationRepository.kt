@@ -21,7 +21,11 @@ import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 
-data class Place(val lat: Double, val lon: Double, val name: String) {
+/** [zone] : fuseau horaire mémorisé (favoris), pour ne pas dépendre du réseau. */
+data class Place(val lat: Double, val lon: Double, val name: String, val zone: String? = null) {
+    /** Identifiant stable du lieu (à une dizaine de mètres près). */
+    val key: String get() = "%.4f,%.4f".format(java.util.Locale.US, lat, lon)
+
     /** Même endroit, à une dizaine de mètres près (le nom peut différer). */
     fun sameSpot(other: Place): Boolean =
         kotlin.math.abs(lat - other.lat) < 1e-4 && kotlin.math.abs(lon - other.lon) < 1e-4

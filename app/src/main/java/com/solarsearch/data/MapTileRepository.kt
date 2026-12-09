@@ -50,6 +50,9 @@ class MapImage(
 class MapTileRepository(context: Context) {
 
     private val cacheDir = File(context.cacheDir, "maptiles")
+
+    /** Tuiles des lieux favoris, gardées pour l'usage hors ligne. */
+    private val offlineDir = File(context.filesDir, "offline/maptiles")
     private val userAgent = "SolarSearch-Android/1.0 (${context.packageName})"
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -108,11 +111,51 @@ class MapTileRepository(context: Context) {
         MapImage(out, zoom, pxMin, pyMin, spanX, spanY)
     }
 
+    /** Chemins des tuiles couvrant la vue 3D d'un lieu (±[halfExtentM] autour). */
+    private fun offlinePaths(style: MapStyle, lat: Double, lon: Double, halfExtentM: Double, zoom: Int = 14): List<Triple<Int, Int, String>> {
+        val dLat = halfExtentM / 111_320.0
+        val dLon = dLat / kotlin.math.cos(Math.toRadians(lat))
+        val tile = 256
+        val n = 1 shl zoom
+        val x0 = floor(TileMath.lonToPixelX(lon - dLon, zoom) / tile).toInt()
+        val x1 = floor(TileMath.lonToPixelX(lon + dLon, zoom) / tile).toInt()
+        val y0 = floor(TileMath.latToPixelY(lat + dLat, zoom) / tile).toInt()
+        val y1 = floor(TileMath.latToPixelY(lat - dLat, zoom) / tile).toInt()
+        return (x0..x1).flatMap { x -> (y0..y1).filter { it in 0 until n }.map { y ->
+            val wx = Math.floorMod(x, n)
+            Triple(wx, y, "${style.name.lowercase()}/$zoom/$wx/$y.png")
+        } }
+    }
+
+    /** Télécharge si besoin et met de côté la carte 3D du lieu. Renvoie le nombre de tuiles manquantes. */
+    suspend fun pinOffline(style: MapStyle, lat: Double, lon: Double, halfExtentM: Double): Int = withContext(Dispatchers.IO) {
+        offlinePaths(style, lat, lon, halfExtentM).count { (x, y, path) ->
+            val pinned = File(offlineDir, path)
+            if (pinned.exists()) return@count false
+            val cached = File(cacheDir, path)
+            if (!cached.exists()) runCatching { download(url(style, 14, x, y), cached) }
+            if (!cached.exists()) return@count true
+            pinned.parentFile?.mkdirs()
+            runCatching { cached.copyTo(pinned, overwrite = true) }.isFailure
+        }
+    }
+
+    suspend fun keepOffline(keep: List<Pair<Double, Double>>, halfExtentM: Double) = withContext(Dispatchers.IO) {
+        val needed = keep.flatMap { (lat, lon) ->
+            MapStyle.entries.flatMap { st -> offlinePaths(st, lat, lon, halfExtentM).map { File(offlineDir, it.third).path } }
+        }.toSet()
+        offlineDir.walkBottomUp().forEach { f ->
+            if (f.isFile && f.path !in needed) f.delete()
+            else if (f.isDirectory && f != offlineDir && f.list().isNullOrEmpty()) f.delete()
+        }
+    }
+
     private fun load(style: MapStyle, zoom: Int, x: Int, y: Int): Bitmap? {
         val n = 1 shl zoom
         val wx = Math.floorMod(x, n)
         if (y !in 0 until n) return null
-        val file = File(cacheDir, "${style.name.lowercase()}/$zoom/$wx/$y.png")
+        val path = "${style.name.lowercase()}/$zoom/$wx/$y.png"
+        val file = File(offlineDir, path).takeIf { it.exists() } ?: File(cacheDir, path)
         if (!file.exists()) download(url(style, zoom, wx, y), file)
         return BitmapFactory.decodeFile(file.path) ?: run {
             file.delete()

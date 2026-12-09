@@ -24,6 +24,7 @@ import com.solarsearch.core.weather.WeatherHour
 import com.solarsearch.data.LunarAlerts
 import com.solarsearch.data.WeatherAlerts
 import com.solarsearch.data.WeatherRepository
+import com.solarsearch.data.OfflineStore
 import com.solarsearch.data.Place
 import com.solarsearch.data.PlaceStore
 import com.solarsearch.data.TerrainRepository
@@ -80,6 +81,9 @@ data class AppState(
     val favorites: List<Place> = emptyList(),
     /** Derniers lieux choisis par la recherche, le plus récent en premier. */
     val history: List<Place> = emptyList(),
+    /** Favoris disponibles hors ligne, et ceux en cours de préparation ([Place.key]). */
+    val offlineReady: Set<String> = emptySet(),
+    val offlinePreparing: Set<String> = emptySet(),
     val searching: Boolean = false,
     val message: String? = null,
 ) {
@@ -119,7 +123,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val zoneRepo = TimeZoneRepository()
     private val locationRepo = LocationRepository(application)
     private val placeStore = PlaceStore(application)
-    private val weatherRepo = WeatherRepository()
+    private val weatherRepo = WeatherRepository(application)
+    private val offlineStore = OfflineStore(application)
 
     private val _state = MutableStateFlow(AppState())
     val state: StateFlow<AppState> = _state.asStateFlow()
@@ -136,10 +141,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     notifyFog = placeStore.notifyFog(),
                     favorites = placeStore.favorites(),
                     history = placeStore.history(),
+                    offlineReady = placeStore.offlineReady(),
                 )
             }
             val place = placeStore.load() ?: AppState.DEFAULT_PLACE
             applyPlace(place, resetToNow = true)
+            // Mise à jour des favoris (tuiles manquantes, météo du jour) une fois le lieu courant chargé.
+            delay(5_000)
+            _state.value.favorites.forEach { prepareOffline(it, announce = false) }
         }
     }
 
@@ -164,12 +173,60 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun isFavorite(place: Place) = _state.value.favorites.any { it.sameSpot(place) }
 
     fun toggleFavorite(place: Place) {
-        _state.update { s ->
-            val favs = if (s.favorites.any { it.sameSpot(place) }) s.favorites.filterNot { it.sameSpot(place) }
-            else s.favorites + place
-            s.copy(favorites = favs)
+        val removing = _state.value.favorites.any { it.sameSpot(place) }
+        viewModelScope.launch {
+            if (removing) {
+                _state.update { s ->
+                    s.copy(
+                        favorites = s.favorites.filterNot { it.sameSpot(place) },
+                        offlineReady = s.offlineReady - place.key,
+                    )
+                }
+                placeStore.saveFavorites(_state.value.favorites)
+                placeStore.saveOfflineReady(_state.value.offlineReady)
+                runCatching { offlineStore.keepOnly(_state.value.favorites) }
+            } else {
+                // Le fuseau est mémorisé avec le favori : il servira hors ligne.
+                val s0 = _state.value
+                val zone = if (place.sameSpot(s0.place)) s0.zone else zoneRepo.zoneFor(place.lat, place.lon)
+                val fav = place.copy(zone = zone.id)
+                _state.update { it.copy(favorites = it.favorites + fav) }
+                placeStore.saveFavorites(_state.value.favorites)
+                prepareOffline(fav, announce = true)
+            }
         }
-        viewModelScope.launch { placeStore.saveFavorites(_state.value.favorites) }
+    }
+
+    private val offlineJobs = HashMap<String, Job>()
+
+    /** Met de côté tout ce qu'il faut pour consulter le lieu sans réseau (en arrière-plan). */
+    private fun prepareOffline(place: Place, announce: Boolean) {
+        if (offlineJobs[place.key]?.isActive == true) return
+        offlineJobs[place.key] = viewModelScope.launch {
+            _state.update { it.copy(offlinePreparing = it.offlinePreparing + place.key) }
+            var ok = runCatching { offlineStore.prepare(place) }.getOrDefault(false)
+            if (!ok) {
+                // Quelques tuiles perdues (réseau capricieux) : une seconde passe ne reprend que les manquantes.
+                delay(10_000)
+                ok = runCatching { offlineStore.prepare(place) }.getOrDefault(false)
+            }
+            val stillFavorite = _state.value.favorites.any { it.sameSpot(place) }
+            _state.update { s ->
+                s.copy(
+                    offlinePreparing = s.offlinePreparing - place.key,
+                    offlineReady = when {
+                        ok && stillFavorite -> s.offlineReady + place.key
+                        // Déjà prêt et simple échec de mise à jour (pas de réseau) : on garde ce qu'on a.
+                        place.key in s.offlineReady && stillFavorite -> s.offlineReady
+                        else -> s.offlineReady - place.key
+                    },
+                    message = if (!announce) s.message
+                    else if (ok) "${place.name.substringBefore(',')} : disponible hors ligne"
+                    else "${place.name.substringBefore(',')} : préparation hors ligne incomplète (réseau ?)",
+                )
+            }
+            placeStore.saveOfflineReady(_state.value.offlineReady)
+        }
     }
 
     fun removeFromHistory(place: Place) {
@@ -232,7 +289,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun clearMessage() = _state.update { it.copy(message = null) }
 
     private suspend fun applyPlace(place: Place, resetToNow: Boolean) {
-        val zone = zoneRepo.zoneFor(place.lat, place.lon)
+        // Favori : fuseau mémorisé (utile hors ligne), sinon recherche en ligne.
+        val zone = (place.zone ?: _state.value.favorites.firstOrNull { it.sameSpot(place) }?.zone)
+            ?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+            ?: zoneRepo.zoneFor(place.lat, place.lon)
         _state.update { s ->
             val now = ZonedDateTime.now(zone)
             s.copy(
@@ -303,7 +363,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         weatherJob?.cancel()
         _state.update { it.copy(weather = emptyList(), weatherEvents = emptyList(), groundM = null) }
         weatherJob = viewModelScope.launch {
-            val hours = runCatching { weatherRepo.forecast(place.lat, place.lon) }.getOrNull() ?: return@launch
+            val favorite = _state.value.favorites.any { it.sameSpot(place) }
+            val hours = runCatching { weatherRepo.forecast(place.lat, place.lon, persist = favorite) }.getOrNull() ?: return@launch
             _state.update { if (it.place == place) it.copy(weather = hours) else it }
             updateWeatherEvents()
         }

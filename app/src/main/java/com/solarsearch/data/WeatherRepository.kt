@@ -8,6 +8,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import android.content.Context
+import java.io.File
 import java.io.IOException
 import java.time.Instant
 import java.util.Locale
@@ -18,14 +20,22 @@ import java.util.concurrent.TimeUnit
  * par niveau de pression pour situer les couches basses (brouillard, mer de nuages).
  * Gardées une heure en mémoire par lieu.
  */
-class WeatherRepository {
+class WeatherRepository(context: Context) {
+    /** Dernière prévision des lieux favoris, relue hors ligne. */
+    private val offlineDir = File(context.filesDir, "offline/weather")
+
     private val client = OkHttpClient.Builder()
         .callTimeout(20, TimeUnit.SECONDS)
         .build()
     private val cache = HashMap<String, Pair<Long, List<WeatherHour>>>()
 
-    suspend fun forecast(lat: Double, lon: Double): List<WeatherHour> {
+    /**
+     * @param persist garder la réponse sur le téléphone (lieu favori). Hors ligne, la dernière réponse gardée
+     *   est relue ; ses heures passées sont simplement sans objet.
+     */
+    suspend fun forecast(lat: Double, lon: Double, persist: Boolean = false): List<WeatherHour> {
         val key = "%.3f,%.3f".format(Locale.US, lat, lon)
+        val saved = File(offlineDir, "$key.json")
         synchronized(cache) { cache[key] }?.let { (at, hours) ->
             if (System.currentTimeMillis() - at < 3_600_000L) return hours
         }
@@ -35,13 +45,30 @@ class WeatherRepository {
                 .joinToString(",")
             val url = "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&hourly=%s&forecast_days=16&timeformat=unixtime"
                 .format(Locale.US, lat, lon, vars)
-            client.newCall(Request.Builder().url(url).header("User-Agent", "SolarSearch-Android").build()).execute().use { response ->
-                if (!response.isSuccessful) throw IOException("Météo : HTTP ${response.code}")
-                parse(JSONObject(response.body.string()).getJSONObject("hourly"))
+            try {
+                client.newCall(Request.Builder().url(url).header("User-Agent", "SolarSearch-Android").build()).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("Météo : HTTP ${response.code}")
+                    val body = response.body.string()
+                    val parsed = parse(JSONObject(body).getJSONObject("hourly"))
+                    if (persist) runCatching {
+                        offlineDir.mkdirs()
+                        saved.writeText(body)
+                    }
+                    parsed
+                }
+            } catch (e: IOException) {
+                if (!saved.exists()) throw e
+                return@withContext parse(JSONObject(saved.readText()).getJSONObject("hourly"))
             }
         }
         synchronized(cache) { cache[key] = System.currentTimeMillis() to hours }
         return hours
+    }
+
+    /** Supprime les prévisions gardées des lieux qui ne sont plus favoris. */
+    fun keepOffline(keep: List<Pair<Double, Double>>) {
+        val names = keep.map { (lat, lon) -> "%.3f,%.3f.json".format(Locale.US, lat, lon) }.toSet()
+        offlineDir.listFiles()?.forEach { if (it.name !in names) it.delete() }
     }
 
     private fun parse(h: JSONObject): List<WeatherHour> {

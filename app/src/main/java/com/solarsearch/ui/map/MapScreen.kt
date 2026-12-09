@@ -35,6 +35,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableDoubleStateOf
+import org.osmdroid.events.ZoomEvent
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.MapListener
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,9 +118,19 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
     var mapStyle by rememberSaveable { mutableStateOf(MapStyle.PLAN) }
     var exaggeration by rememberSaveable { mutableStateOf(1.5f) }
     // Par défaut, la caméra regarde vers l'équateur : la course du soleil se déploie devant elle.
-    val camera = remember { OrbitCamera().apply { azimuth = if (state.place.lat >= 0) 180f else 0f } }
+    val camera = rememberSaveable(saver = OrbitCamera.Saver) {
+        OrbitCamera().apply { azimuth = if (state.place.lat >= 0) 180f else 0f }
+    }
 
-    val sunOverlay = remember { SunOverlay { orientation = it } }
+    // Cadrage de la carte 2D, gardé quand on change d'onglet.
+    var mapZoom by rememberSaveable { mutableDoubleStateOf(15.0) }
+    var mapLat by rememberSaveable { mutableDoubleStateOf(state.place.lat) }
+    var mapLon by rememberSaveable { mutableDoubleStateOf(state.place.lon) }
+    var mapRotation by rememberSaveable { mutableFloatStateOf(0f) }
+    /** Lieu sur lequel la carte a été centrée : on ne recentre que si le lieu change. */
+    var centeredOn by rememberSaveable { mutableStateOf(state.place.key) }
+
+    val sunOverlay = remember { SunOverlay { orientation = it; mapRotation = it } }
     val rotationGesture = remember { mutableStateOf<RotationGestureOverlay?>(null) }
     val mapView = remember {
         MapView(context).apply {
@@ -126,7 +140,20 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
-            controller.setZoom(15.0)
+            controller.setZoom(mapZoom)
+            controller.setCenter(GeoPoint(mapLat, mapLon))
+            mapOrientation = mapRotation
+            addMapListener(object : MapListener {
+                override fun onScroll(event: ScrollEvent?): Boolean {
+                    mapCenter.let { mapLat = it.latitude; mapLon = it.longitude }
+                    return false
+                }
+
+                override fun onZoom(event: ZoomEvent?): Boolean {
+                    mapZoom = zoomLevelDouble
+                    return false
+                }
+            })
             overlays.add(MapEventsOverlay(object : MapEventsReceiver {
                 override fun singleTapConfirmedHelper(p: GeoPoint?) = false
                 override fun longPressHelper(p: GeoPoint?): Boolean {
@@ -160,8 +187,11 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
     }
 
     LaunchedEffect(state.place, is3D) {
-        if (!is3D) {
+        if (!is3D && centeredOn != state.place.key) {
             mapView.controller.setCenter(GeoPoint(state.place.lat, state.place.lon))
+            mapLat = state.place.lat
+            mapLon = state.place.lon
+            centeredOn = state.place.key
             mapView.invalidate()
         }
     }

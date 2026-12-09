@@ -37,6 +37,9 @@ import java.util.concurrent.atomic.AtomicInteger
 class TerrainRepository(context: Context) {
 
     private val cacheDir = File(context.cacheDir, "terrarium")
+
+    /** Tuiles des lieux favoris, gardées pour l'usage hors ligne (Android ne vide pas ce dossier). */
+    private val offlineDir = File(context.filesDir, "offline/terrarium")
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -143,8 +146,41 @@ class TerrainRepository(context: Context) {
         }
     }
 
+    /** Tuiles nécessaires à l'horizon et à la 3D d'un lieu. */
+    fun offlineKeys(lat: Double, lon: Double): List<TileKey> =
+        TileMath.tilesAround(lat, lon, FINE_RADIUS, FINE_ZOOM) +
+            TileMath.tilesAround(lat, lon, HorizonCalculator.Params().maxDistance + 2_000.0, COARSE_ZOOM)
+
+    /** Télécharge si besoin et met de côté les tuiles du lieu. Renvoie le nombre de tuiles manquantes. */
+    suspend fun pinOffline(lat: Double, lon: Double): Int {
+        val keys = offlineKeys(lat, lon)
+        fetchAll(keys) { _, _ -> }
+        return withContext(Dispatchers.IO) {
+            keys.count { key ->
+                val path = "${key.zoom}/${key.x}/${key.y}.png"
+                val pinned = File(offlineDir, path)
+                if (pinned.exists()) return@count false
+                val cached = File(cacheDir, path)
+                if (!cached.exists()) return@count true
+                pinned.parentFile?.mkdirs()
+                runCatching { cached.copyTo(pinned, overwrite = true) }.isFailure
+            }
+        }
+    }
+
+    /** Supprime les tuiles mises de côté qui ne servent plus à aucun des lieux [keep]. */
+    suspend fun keepOffline(keep: List<Pair<Double, Double>>) = withContext(Dispatchers.IO) {
+        val needed = keep.flatMap { (lat, lon) -> offlineKeys(lat, lon) }
+            .map { File(offlineDir, "${it.zoom}/${it.x}/${it.y}.png").path }.toSet()
+        offlineDir.walkBottomUp().forEach { f ->
+            if (f.isFile && f.path !in needed) f.delete()
+            else if (f.isDirectory && f != offlineDir && f.list().isNullOrEmpty()) f.delete()
+        }
+    }
+
     private fun loadTile(key: TileKey): FloatArray? {
-        val file = File(cacheDir, "${key.zoom}/${key.x}/${key.y}.png")
+        val path = "${key.zoom}/${key.x}/${key.y}.png"
+        val file = File(offlineDir, path).takeIf { it.exists() } ?: File(cacheDir, path)
         if (!file.exists()) download(key, file)
         val options = BitmapFactory.Options().apply {
             inPreferredConfig = Bitmap.Config.ARGB_8888

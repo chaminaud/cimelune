@@ -4,6 +4,7 @@ import android.opengl.Matrix
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import com.solarsearch.core.astro.PathPoint
@@ -138,6 +139,21 @@ class OrbitCamera {
     }
 
     companion object {
+        /** Sauvegarde de la caméra (changement d'onglet, rotation de l'écran). */
+        val Saver = listSaver<OrbitCamera, Any>(
+            save = { listOf(it.azimuth, it.pitch, it.distance, it.pov, it.lookUp, it.fov) },
+            restore = {
+                OrbitCamera().apply {
+                    azimuth = it[0] as Float
+                    pitch = it[1] as Float
+                    distance = it[2] as Float
+                    pov = it[3] as Boolean
+                    lookUp = it[4] as Float
+                    fov = it[5] as Float
+                }
+            },
+        )
+
         const val ORBIT_DOME_KM = 3f
         const val POV_DOME_KM = 40f
         /** Hauteur des yeux au-dessus du sol (km). */

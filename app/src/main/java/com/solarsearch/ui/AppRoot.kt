@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -51,6 +52,8 @@ fun AppRoot(vm: AppViewModel, openCalendar: Int = 0) {
         if (openCalendar > 0) tab = Tab.CALENDAR.ordinal
     }
     val snackbar = remember { SnackbarHostState() }
+    // Chaque onglet garde ses réglages et son cadrage quand on en change.
+    val tabStates = rememberSaveableStateHolder()
 
     LaunchedEffect(state.message, state.searchResults) {
         // Les messages liés à la recherche sont affichés dans la boîte de dialogue.
@@ -84,7 +87,7 @@ fun AppRoot(vm: AppViewModel, openCalendar: Int = 0) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            when (Tab.entries[tab]) {
+            tabStates.SaveableStateProvider(tab) { when (Tab.entries[tab]) {
                 Tab.MAP -> MapScreen(state, onPointSelected = vm::selectPoint)
                 Tab.HORIZON -> HorizonScreen(state)
                 Tab.AR -> ArScreen(state)
@@ -96,7 +99,7 @@ fun AppRoot(vm: AppViewModel, openCalendar: Int = 0) {
                     onNotifyFogChange = vm::setNotifyFog,
                     onTestNotification = vm::testNotification,
                 )
-            }
+            } }
         }
     }
 }

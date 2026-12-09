@@ -25,6 +25,10 @@ class MainActivity : ComponentActivity() {
         Configuration.getInstance().apply {
             load(applicationContext, getSharedPreferences("osmdroid", MODE_PRIVATE))
             userAgentValue = packageName
+            // Cache des tuiles 2D dans le stockage privé de l'application : Android ne le vide pas,
+            // les cartes des lieux favoris restent donc disponibles hors ligne.
+            osmdroidBasePath = java.io.File(filesDir, "osmdroid")
+            osmdroidTileCache = java.io.File(filesDir, "osmdroid/tiles")
         }
         handle(intent)
         enableEdgeToEdge()

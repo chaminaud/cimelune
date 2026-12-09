@@ -75,7 +75,7 @@ class WeatherCheckWorker(context: Context, params: WorkerParameters) : Coroutine
         if (!store.notifyFog()) return Result.success()
         val place = store.load() ?: return Result.success()
         val zone = store.loadZone() ?: ZoneId.systemDefault()
-        val hours = runCatching { WeatherRepository().forecast(place.lat, place.lon) }.getOrNull() ?: return Result.retry()
+        val hours = runCatching { WeatherRepository(applicationContext).forecast(place.lat, place.lon) }.getOrNull() ?: return Result.retry()
         val terrain = TerrainRepository(applicationContext)
         val elevation = runCatching { terrain.elevationSource(place.lat, place.lon, 1_000.0).elevation(place.lat, place.lon) }
             .getOrNull()?.takeUnless { it.isNaN() }

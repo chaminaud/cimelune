@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 import org.json.JSONArray
@@ -45,6 +46,14 @@ class PlaceStore(private val context: Context) {
 
     private val favoritesKey = stringPreferencesKey("favorites")
     private val historyKey = stringPreferencesKey("history")
+    private val offlineKey = stringSetPreferencesKey("offlineReady")
+
+    /** Favoris prêts pour l'usage hors ligne ([Place.key]). */
+    suspend fun offlineReady(): Set<String> = context.dataStore.data.first()[offlineKey] ?: emptySet()
+
+    suspend fun saveOfflineReady(keys: Set<String>) {
+        context.dataStore.edit { it[offlineKey] = keys }
+    }
 
     suspend fun favorites(): List<Place> = decode(context.dataStore.data.first()[favoritesKey])
     suspend fun history(): List<Place> = decode(context.dataStore.data.first()[historyKey])
@@ -58,14 +67,16 @@ class PlaceStore(private val context: Context) {
     }
 
     private fun encode(places: List<Place>): String = JSONArray().apply {
-        places.forEach { put(JSONObject().put("lat", it.lat).put("lon", it.lon).put("name", it.name)) }
+        places.forEach {
+            put(JSONObject().put("lat", it.lat).put("lon", it.lon).put("name", it.name).apply { it.zone?.let { z -> put("zone", z) } })
+        }
     }.toString()
 
     private fun decode(json: String?): List<Place> = runCatching {
         val a = JSONArray(json ?: return emptyList())
         (0 until a.length()).map { i ->
             val o = a.getJSONObject(i)
-            Place(o.getDouble("lat"), o.getDouble("lon"), o.optString("name"))
+            Place(o.getDouble("lat"), o.getDouble("lon"), o.optString("name"), o.optString("zone").ifBlank { null })
         }
     }.getOrDefault(emptyList())
 

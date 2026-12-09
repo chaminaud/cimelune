@@ -247,7 +247,12 @@ private fun SearchDialog(
                         if (state.favorites.isNotEmpty()) {
                             item { SectionTitle("Favoris") }
                             items(state.favorites) { place ->
-                                PlaceRow(place, Icons.Filled.Favorite, onPick) {
+                                val status = when (place.key) {
+                                    in state.offlinePreparing -> "Préparation hors ligne…"
+                                    in state.offlineReady -> "✓ Disponible hors ligne"
+                                    else -> "Hors ligne : en attente du réseau"
+                                }
+                                PlaceRow(place, Icons.Filled.Favorite, onPick, subtitle = status) {
                                     FavoriteButton(true) { onToggleFavorite(place) }
                                 }
                             }
@@ -312,6 +317,7 @@ private fun PlaceRow(
     leading: androidx.compose.ui.graphics.vector.ImageVector?,
     onPick: (Place) -> Unit,
     leadingRes: Int? = null,
+    subtitle: String? = null,
     actions: @Composable () -> Unit,
 ) {
     Row(
@@ -323,12 +329,16 @@ private fun PlaceRow(
             leading != null -> Icon(leading, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             else -> Icon(Icons.Filled.Place, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(
-            place.name.ifEmpty { "%.4f, %.4f".format(place.lat, place.lon) },
-            Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp),
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                place.name.ifEmpty { "%.4f, %.4f".format(place.lat, place.lon) },
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            subtitle?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         actions()
     }
     HorizontalDivider()
