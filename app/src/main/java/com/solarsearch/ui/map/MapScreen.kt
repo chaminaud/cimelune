@@ -24,6 +24,16 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -87,6 +97,7 @@ private val SHADOW_HEIGHTS = listOf(
  * l'ombre portée d'un objet de hauteur choisie, et une orientation qui peut suivre la boussole.
  * Un appui long choisit un nouveau lieu.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
     val context = LocalContext.current
@@ -96,7 +107,7 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
     var orientation by remember { mutableFloatStateOf(0f) }
     var followCompass by rememberSaveable { mutableStateOf(false) }
     var shadowHeight by rememberSaveable { mutableStateOf(10.0) }
-    var shadowMenu by remember { mutableStateOf(false) }
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
     var is3D by rememberSaveable { mutableStateOf(false) }
     var showSunPath by rememberSaveable { mutableStateOf(true) }
     var showMoonPath by rememberSaveable { mutableStateOf(true) }
@@ -204,60 +215,124 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
             )
         }
 
+        // Un clic hors du panneau le referme (la carte reprend la main ensuite).
+        if (menuOpen) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { menuOpen = false },
+            )
+        }
+
         Column(
             Modifier.align(Alignment.TopStart).padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(colors = mapChipColors(),selected = !is3D, onClick = { is3D = false }, label = { Text("2D") })
-                FilterChip(colors = mapChipColors(),selected = is3D, onClick = { is3D = true }, label = { Text("3D") })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                FilterChip(
-                    colors = mapChipColors(),
-                    selected = showSunPath,
-                    onClick = { showSunPath = !showSunPath },
-                    label = { Text("☀ Soleil") },
-                )
-                FilterChip(
-                    colors = mapChipColors(),
-                    selected = showMoonPath,
-                    onClick = { showMoonPath = !showMoonPath },
-                    label = { Text("☾ Lune") },
-                )
-            }
-            if (is3D) {
-                FilterChip(
-                    colors = mapChipColors(),
-                    selected = camera.pov,
-                    onClick = {
-                        camera.pov = !camera.pov
-                        if (camera.pov) {
-                            camera.lookUp = 5f
-                            camera.fov = 60f
+            FilterChip(
+                colors = mapChipColors(),
+                selected = menuOpen,
+                onClick = { menuOpen = !menuOpen },
+                leadingIcon = { Icon(Icons.Filled.Menu, null, Modifier.size(18.dp)) },
+                label = {
+                    Text(
+                        when {
+                            is3D && camera.pov -> "3D · sur place"
+                            is3D -> "3D"
+                            else -> "2D"
                         }
-                    },
-                    label = { Text("👁 Vue sur place") },
-                )
-                FilterChip(
-                    colors = mapChipColors(),
-                    selected = mapStyle == MapStyle.TOPO,
-                    onClick = { mapStyle = if (mapStyle == MapStyle.PLAN) MapStyle.TOPO else MapStyle.PLAN },
-                    label = { Text("Carte : ${mapStyle.label}") },
-                )
-                if (!camera.pov) FilterChip(
-                    colors = mapChipColors(),
-                    selected = exaggeration > 1f,
-                    onClick = { exaggeration = EXAGGERATIONS[(EXAGGERATIONS.indexOf(exaggeration) + 1) % EXAGGERATIONS.size] },
-                    label = { Text("Relief ×${"%.1f".format(exaggeration).replace(".0", "").replace('.', ',')}") },
-                )
+                    )
+                },
+            )
+            if (menuOpen) {
+                Surface(
+                    Modifier
+                        .widthIn(max = 340.dp)
+                        .heightIn(max = 520.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 6.dp,
+                ) {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        MenuTitle("Vue")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = !is3D, onClick = { is3D = false }, label = { Text("2D") })
+                            FilterChip(selected = is3D && !camera.pov, onClick = { is3D = true; camera.pov = false }, label = { Text("3D") })
+                            FilterChip(
+                                selected = is3D && camera.pov,
+                                onClick = {
+                                    is3D = true
+                                    camera.pov = true
+                                    camera.lookUp = 5f
+                                    camera.fov = 60f
+                                },
+                                label = { Text("👁 Sur place") },
+                            )
+                        }
+                        MenuTitle("Courses")
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            FilterChip(selected = showSunPath, onClick = { showSunPath = !showSunPath }, label = { Text("☀ Soleil") })
+                            FilterChip(selected = showMoonPath, onClick = { showMoonPath = !showMoonPath }, label = { Text("☾ Lune") })
+                        }
+                        if (!is3D) {
+                            MenuTitle("Ombre portée")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SHADOW_HEIGHTS.forEach { (h, label) ->
+                                    FilterChip(selected = shadowHeight == h, onClick = { shadowHeight = h }, label = { Text(label) })
+                                }
+                            }
+                        } else {
+                            MenuTitle("Fond de carte")
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                MapStyle.entries.forEach { st ->
+                                    FilterChip(selected = mapStyle == st, onClick = { mapStyle = st }, label = { Text(st.label) })
+                                }
+                            }
+                            if (!camera.pov) {
+                                MenuTitle("Relief")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    EXAGGERATIONS.forEach { e ->
+                                        FilterChip(
+                                            selected = exaggeration == e,
+                                            onClick = { exaggeration = e },
+                                            label = { Text(if (e % 1f == 0f) "×${e.toInt()}" else "×" + e.toString().replace('.', ',')) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        MenuTitle("Aide")
+                        Text(
+                        if (is3D && camera.pov) buildString {
+                            append("Vue depuis le lieu, à hauteur d'homme\n")
+                            append("Glisser : regarder autour · Pincer : zoomer\n")
+                            append("Appui long : se placer sur un autre point")
+                            if (followCompass) append("\nBoussole : la vue suit votre orientation")
+                        } else if (is3D) buildString {
+                            append("Glisser : tourner et incliner · Pincer : zoomer\n")
+                            append("Appui long : choisir le lieu\n")
+                            append("Points jaunes : soleil · points blancs : lune\n")
+                            append("Zones sombres : à l'ombre du relief")
+                            if (followCompass) append("\nBoussole : la vue suit votre orientation")
+                        } else buildString {
+                            append("Appui long : choisir le lieu · 2 doigts : tourner\n")
+                            append("Jaune : lever · Orange : coucher · Trait épais : soleil\n")
+                            append("Tirets blancs : lune · Ombre : objet de ${formatMeters(shadowHeight)}")
+                            if (followCompass) append("\nBoussole : la carte suit votre orientation")
+                        },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
 
         Column(
             Modifier.align(Alignment.TopEnd).padding(8.dp),
             horizontalAlignment = Alignment.End,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             CompassButton(
                 orientation = if (is3D) -camera.azimuth else orientation,
@@ -279,53 +354,8 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
                     mapView.invalidate()
                 },
             )
-            if (!is3D) Box {
-                FilterChip(
-                    colors = mapChipColors(),
-                    selected = shadowHeight > 0,
-                    onClick = { shadowMenu = true },
-                    label = {
-                        Text(if (shadowHeight > 0) "Ombre ${formatMeters(shadowHeight)}" else "Ombre")
-                    },
-                )
-                DropdownMenu(expanded = shadowMenu, onDismissRequest = { shadowMenu = false }) {
-                    SHADOW_HEIGHTS.forEach { (h, label) ->
-                        DropdownMenuItem(
-                            text = { Text(label) },
-                            onClick = { shadowHeight = h; shadowMenu = false },
-                        )
-                    }
-                }
-            }
         }
 
-        Surface(
-            Modifier.align(Alignment.BottomStart).padding(8.dp),
-            shape = MaterialTheme.shapes.small,
-            tonalElevation = 3.dp,
-        ) {
-            Text(
-                if (is3D && camera.pov) buildString {
-                    append("Vue depuis le lieu, à hauteur d'homme\n")
-                    append("Glisser : regarder autour · Pincer : zoomer\n")
-                    append("Appui long : se placer sur un autre point")
-                    if (followCompass) append("\nBoussole : la vue suit votre orientation")
-                } else if (is3D) buildString {
-                    append("Glisser : tourner et incliner · Pincer : zoomer\n")
-                    append("Appui long : choisir le lieu\n")
-                    append("Points jaunes : soleil · points blancs : lune\n")
-                    append("Zones sombres : à l'ombre du relief")
-                    if (followCompass) append("\nBoussole : la vue suit votre orientation")
-                } else buildString {
-                    append("Appui long : choisir le lieu · 2 doigts : tourner\n")
-                    append("Jaune : lever · Orange : coucher · Trait épais : soleil\n")
-                    append("Tirets blancs : lune · Ombre : objet de ${formatMeters(shadowHeight)}")
-                    if (followCompass) append("\nBoussole : la carte suit votre orientation")
-                },
-                Modifier.padding(8.dp),
-                style = MaterialTheme.typography.labelSmall,
-            )
-        }
         if (!is3D) {
             Text(
                 "© OpenStreetMap",
@@ -337,6 +367,16 @@ fun MapScreen(state: AppState, onPointSelected: (Double, Double) -> Unit) {
 }
 
 private val EXAGGERATIONS = listOf(1f, 1.5f, 2f)
+
+@Composable
+private fun MenuTitle(text: String) {
+    Text(
+        text,
+        Modifier.padding(top = 6.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
 
 /** Boutons posés sur la carte : fond opaque pour rester lisibles sur un fond clair. */
 @Composable
