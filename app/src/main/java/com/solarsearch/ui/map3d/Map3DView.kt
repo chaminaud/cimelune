@@ -1,0 +1,250 @@
+package com.solarsearch.ui.map3d
+
+import android.opengl.GLSurfaceView
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.solarsearch.core.terrain.TerrainMesh
+import com.solarsearch.data.MapImage
+import com.solarsearch.data.MapStyle
+import com.solarsearch.data.MapTileRepository
+import com.solarsearch.data.TerrainRepository
+import com.solarsearch.ui.AppState
+import com.solarsearch.ui.common.cardinal
+import com.solarsearch.ui.common.drawLabel
+import com.solarsearch.ui.common.drawMoonDisk
+import com.solarsearch.ui.theme.SunColors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.withContext
+
+private const val HALF_EXTENT_M = 5_000.0
+
+/**
+ * Relief 3D autour du lieu, éclairé par le soleil à l'heure choisie.
+ * Glisser : tourner et incliner · Pincer : zoomer.
+ */
+@Composable
+fun Map3DView(
+    state: AppState,
+    camera: OrbitCamera,
+    style: MapStyle,
+    exaggeration: Float,
+    followCompass: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val density = LocalDensity.current.density
+    val terrainRepo = remember { TerrainRepository(context) }
+    val tileRepo = remember { MapTileRepository(context) }
+    val renderer = remember { TerrainRenderer(camera) }
+    val glView = remember {
+        GLSurfaceView(context).apply {
+            setEGLContextClientVersion(3)
+            setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+            setRenderer(renderer)
+            renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+        }
+    }
+
+    var mesh by remember { mutableStateOf<TerrainMesh?>(null) }
+    var image by remember { mutableStateOf<MapImage?>(null) }
+    var progress by remember { mutableStateOf<Float?>(0f) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> glView.onResume()
+                Lifecycle.Event.ON_PAUSE -> glView.onPause()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        glView.onResume()
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            glView.onPause()
+        }
+    }
+
+    // Chargement du relief puis de la carte.
+    LaunchedEffect(state.place, style) {
+        error = null
+        progress = 0f
+        try {
+            val m = mesh?.takeIf { it.centerLat == state.place.lat && it.centerLon == state.place.lon }
+                ?: withContext(Dispatchers.Default) {
+                    val source = terrainRepo.elevationSource(state.place.lat, state.place.lon, HALF_EXTENT_M * 1.5)
+                    TerrainMesh.build(source, state.place.lat, state.place.lon, HALF_EXTENT_M)
+                }
+            mesh = m
+            val img = tileRepo.image(
+                style,
+                south = m.latOf(-HALF_EXTENT_M), west = m.lonOf(-HALF_EXTENT_M),
+                north = m.latOf(HALF_EXTENT_M), east = m.lonOf(HALF_EXTENT_M),
+            ) { progress = it }
+            image = img
+            renderer.setTexture(img.bitmap)
+            progress = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            error = e.message ?: "Chargement impossible"
+            progress = null
+        }
+    }
+
+    // Géométrie (dépend de l'exagération du relief).
+    LaunchedEffect(mesh, image, exaggeration) {
+        val m = mesh ?: return@LaunchedEffect
+        val base = m.centerHeight
+        camera.groundAt = { x, z -> ((m.heightAt(x * 1000.0, -z * 1000.0) - base) * exaggeration / 1000).toFloat() }
+        val img = image ?: return@LaunchedEffect
+        renderer.setGeometry(withContext(Dispatchers.Default) { TerrainGeometry.build(m, img, exaggeration) })
+        glView.requestRender()
+    }
+
+    // Éclairage : recalculé à chaque changement d'heure, en sautant les étapes intermédiaires pendant l'animation.
+    val sunState = rememberUpdatedState(state.sun)
+    LaunchedEffect(mesh, exaggeration) {
+        val m = mesh ?: return@LaunchedEffect
+        snapshotFlow { sunState.value }.conflate().collect { sun ->
+            val light = withContext(Dispatchers.Default) { m.sunlight(sun.azimuth, sun.apparentElevation, exaggeration) }
+            renderer.sunDirection = SceneSpace.direction(sun.azimuth, sun.apparentElevation)
+            renderer.daylight = ((sun.apparentElevation + 6) / 9).toFloat().coerceIn(0f, 1f)
+            renderer.setLight(light)
+            glView.requestRender()
+        }
+    }
+
+    LaunchedEffect(state.dayPath, state.moonPath) {
+        renderer.setOverlay(withContext(Dispatchers.Default) { OverlayGeometry.build(state.dayPath, state.moonPath, density) })
+        glView.requestRender()
+    }
+
+    LaunchedEffect(Unit) {
+        snapshotFlow { Triple(camera.azimuth, camera.pitch, camera.distance) }.collect { glView.requestRender() }
+    }
+
+    val follow by rememberUpdatedState(followCompass)
+    val textMeasurer = rememberTextMeasurer()
+
+    Box(modifier) {
+        AndroidView(factory = { glView }, modifier = Modifier.fillMaxSize())
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, rotation ->
+                        if (!follow) camera.azimuth = ((camera.azimuth - pan.x * 0.25f - rotation) % 360 + 360) % 360
+                        camera.pitch = (camera.pitch + pan.y * 0.15f).coerceIn(5f, 89f)
+                        camera.distance = (camera.distance / zoom).coerceIn(1.5f, 20f)
+                    }
+                }
+        ) {
+            if (mesh == null) return@Canvas
+            val mvp = camera.viewProjection(size.width.toInt(), size.height.toInt())
+            val dome = OverlayGeometry.DOME_KM
+            fun at(az: Double, el: Double): Offset? =
+                camera.project(SceneSpace.direction(az, el).map { it * dome }.toFloatArray(), mvp, size.width, size.height)
+
+            // Points cardinaux sur le cercle de l'horizon.
+            for (az in 0 until 360 step 45) {
+                val pos = at(az.toDouble(), 0.0) ?: continue
+                val label = cardinal(az.toDouble())
+                val style = TextStyle(
+                    color = if (az == 0) Color(0xFFFF5252) else Color.White,
+                    fontSize = if (az % 90 == 0) 18.sp else 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f),
+                )
+                drawLabel(textMeasurer, label, pos + Offset(-8f, -12f), style)
+            }
+            // Heures sur la course du soleil.
+            val hourStyle = TextStyle(
+                color = Color.White, fontSize = 12.sp,
+                shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f),
+            )
+            for (p in state.dayPath) {
+                val local = p.time.atZone(state.zone)
+                if (local.minute != 0 || p.position.apparentElevation < 1) continue
+                val pos = at(p.position.azimuth, p.position.apparentElevation) ?: continue
+                drawLabel(textMeasurer, "${local.hour}h", pos + Offset(8f, -8f), hourStyle)
+            }
+            // Lune et soleil à l'heure choisie.
+            val moon = state.moon
+            if (moon.apparentElevation > -1) {
+                at(moon.azimuth, moon.apparentElevation)?.let {
+                    drawMoonDisk(it, 14f * density, moon, state.place.lat < 0, hidden = !state.isVisible(moon.horizontal))
+                }
+            }
+            val sun = state.sun
+            if (sun.apparentElevation > -1) {
+                at(sun.azimuth, sun.apparentElevation)?.let {
+                    val color = if (state.isVisible(sun)) SunColors.Sun else SunColors.SunHidden
+                    drawCircle(color.copy(alpha = 0.35f), 26f * density, it)
+                    drawCircle(color, 15f * density, it)
+                    drawCircle(Color.White, 15f * density, it, style = Stroke(2f))
+                }
+            }
+        }
+
+        if (progress != null || error != null) {
+            Surface(
+                Modifier.align(Alignment.Center).padding(24.dp),
+                shape = MaterialTheme.shapes.medium,
+                tonalElevation = 4.dp,
+            ) {
+                Column(Modifier.padding(16.dp)) {
+                    Text(error ?: if (mesh == null) "Chargement du relief…" else "Chargement de la carte…")
+                    progress?.let {
+                        LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                    }
+                }
+            }
+        }
+        Text(
+            style.attribution,
+            Modifier.align(Alignment.BottomEnd).padding(4.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+        )
+    }
+}

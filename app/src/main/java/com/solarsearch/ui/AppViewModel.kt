@@ -1,0 +1,320 @@
+package com.solarsearch.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.solarsearch.core.astro.DayEvents
+import com.solarsearch.core.astro.LunarCalendar
+import com.solarsearch.core.astro.LunarEvent
+import com.solarsearch.core.astro.LunarPosition
+import com.solarsearch.core.astro.MoonDay
+import com.solarsearch.core.astro.MoonEvents
+import com.solarsearch.core.astro.MoonPosition
+import com.solarsearch.core.astro.PathPoint
+import com.solarsearch.core.astro.SolarPosition
+import com.solarsearch.core.astro.SunEvents
+import com.solarsearch.core.astro.SunPath
+import com.solarsearch.core.astro.SunPosition
+import com.solarsearch.core.terrain.HorizonProfile
+import com.solarsearch.data.LocationRepository
+import com.solarsearch.data.LunarAlerts
+import com.solarsearch.data.Place
+import com.solarsearch.data.PlaceStore
+import com.solarsearch.data.TerrainRepository
+import com.solarsearch.data.TimeZoneRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+
+sealed interface TerrainStatus {
+    data class Loading(val progress: Float) : TerrainStatus
+    data object Ready : TerrainStatus
+    data class Error(val message: String) : TerrainStatus
+}
+
+data class AppState(
+    val place: Place = DEFAULT_PLACE,
+    val zone: ZoneId = ZoneId.systemDefault(),
+    val date: LocalDate = LocalDate.now(),
+    /** Heure locale (du lieu) en minutes depuis minuit. */
+    val minuteOfDay: Int = 12 * 60,
+    val playing: Boolean = false,
+    val terrain: TerrainStatus = TerrainStatus.Loading(0f),
+    val horizon: HorizonProfile? = null,
+    val events: DayEvents? = null,
+    val week: List<DayEvents> = emptyList(),
+    val dayPath: List<PathPoint> = emptyList(),
+    val summerPath: List<PathPoint> = emptyList(),
+    val winterPath: List<PathPoint> = emptyList(),
+    val moonDay: MoonDay? = null,
+    val moonPath: List<PathPoint> = emptyList(),
+    /** Phases et lunes remarquables sur 12 mois à partir du mois choisi. */
+    val lunarEvents: List<LunarEvent> = emptyList(),
+    val notifyLunar: Boolean = false,
+    val searchResults: List<Place> = emptyList(),
+    val searching: Boolean = false,
+    val message: String? = null,
+) {
+    val dateTime: ZonedDateTime
+        get() = date.atTime(LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)).atZone(zone)
+
+    val instant: Instant get() = dateTime.toInstant()
+
+    val sun: SunPosition
+        get() = SolarPosition.compute(instant.toEpochMilli(), place.lat, place.lon)
+
+    val moon: MoonPosition
+        get() = LunarPosition.compute(instant.toEpochMilli(), place.lat, place.lon)
+
+    /** Hauteur du relief dans la direction donnée (0 si le relief n'est pas encore chargé). */
+    fun horizonAt(azimuth: Double): Double = horizon?.at(azimuth) ?: 0.0
+
+    fun isVisible(p: SunPosition): Boolean =
+        p.apparentElevation + SolarPosition.SUN_SEMI_DIAMETER > horizonAt(p.azimuth)
+
+    companion object {
+        val DEFAULT_PLACE = Place(45.9237, 6.8694, "Chamonix-Mont-Blanc, France")
+    }
+}
+
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val terrainRepo = TerrainRepository(application)
+    private val zoneRepo = TimeZoneRepository()
+    private val locationRepo = LocationRepository(application)
+    private val placeStore = PlaceStore(application)
+
+    private val _state = MutableStateFlow(AppState())
+    val state: StateFlow<AppState> = _state.asStateFlow()
+
+    private var terrainJob: Job? = null
+    private var computeJob: Job? = null
+    private var playJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            _state.update { it.copy(notifyLunar = placeStore.notifyLunar()) }
+            val place = placeStore.load() ?: AppState.DEFAULT_PLACE
+            applyPlace(place, resetToNow = true)
+        }
+    }
+
+    // ---- Lieu ----
+
+    fun selectPlace(place: Place) {
+        _state.update { it.copy(searchResults = emptyList()) }
+        viewModelScope.launch { applyPlace(place, resetToNow = false) }
+    }
+
+    fun selectPoint(lat: Double, lon: Double) {
+        viewModelScope.launch {
+            val name = locationRepo.nameOf(lat, lon)
+            applyPlace(Place(lat, lon, name), resetToNow = false)
+        }
+    }
+
+    /** À appeler une fois la permission de localisation accordée. */
+    fun useMyLocation() {
+        viewModelScope.launch {
+            _state.update { it.copy(message = "Recherche de la position…") }
+            val pos = locationRepo.currentPosition()
+            if (pos == null) {
+                _state.update { it.copy(message = "Position indisponible") }
+                return@launch
+            }
+            _state.update { it.copy(message = null) }
+            selectPoint(pos.first, pos.second)
+        }
+    }
+
+    fun search(query: String) {
+        if (query.isBlank()) return
+        viewModelScope.launch {
+            _state.update { it.copy(searching = true) }
+            val results = locationRepo.search(query)
+            _state.update {
+                it.copy(
+                    searching = false,
+                    searchResults = results,
+                    message = if (results.isEmpty()) "Aucun résultat pour « $query »" else null,
+                )
+            }
+        }
+    }
+
+    fun clearMessage() = _state.update { it.copy(message = null) }
+
+    private suspend fun applyPlace(place: Place, resetToNow: Boolean) {
+        val zone = zoneRepo.zoneFor(place.lat, place.lon)
+        _state.update { s ->
+            val now = ZonedDateTime.now(zone)
+            s.copy(
+                place = place,
+                zone = zone,
+                horizon = null,
+                terrain = TerrainStatus.Loading(0f),
+                date = if (resetToNow) now.toLocalDate() else s.date,
+                minuteOfDay = if (resetToNow) now.hour * 60 + now.minute else s.minuteOfDay,
+            )
+        }
+        placeStore.save(place)
+        placeStore.saveZone(zone)
+        recompute()
+        loadTerrain(place)
+    }
+
+    private fun loadTerrain(place: Place) {
+        terrainJob?.cancel()
+        terrainJob = viewModelScope.launch {
+            try {
+                val profile = terrainRepo.horizon(place.lat, place.lon) { p ->
+                    _state.update { if (it.place == place) it.copy(terrain = TerrainStatus.Loading(p)) else it }
+                }
+                _state.update {
+                    if (it.place == place) it.copy(horizon = profile, terrain = TerrainStatus.Ready) else it
+                }
+                recompute()
+                rescheduleAlerts()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(terrain = TerrainStatus.Error(e.message ?: "Erreur de chargement du relief")) }
+                rescheduleAlerts()
+            }
+        }
+    }
+
+    // ---- Notifications ----
+
+    fun setNotifyLunar(enabled: Boolean) {
+        _state.update { it.copy(notifyLunar = enabled) }
+        viewModelScope.launch {
+            placeStore.setNotifyLunar(enabled)
+            if (enabled) rescheduleAlerts() else LunarAlerts.cancel(getApplication())
+        }
+    }
+
+    /** Notification immédiate, pour vérifier les réglages du téléphone. */
+    fun testNotification() {
+        val e = _state.value.lunarEvents.firstOrNull { it.isSpecial }
+        LunarAlerts.notify(
+            getApplication(),
+            "test",
+            e?.let { "Test : ${LunarAlerts.title(it)}" } ?: "Test SolarSearch",
+            "Les notifications des lunes remarquables fonctionnent.",
+        )
+    }
+
+    private fun rescheduleAlerts() {
+        val s = _state.value
+        if (!s.notifyLunar) return
+        viewModelScope.launch(Dispatchers.Default) {
+            LunarAlerts.schedule(getApplication(), s.place, s.zone, s.horizon)
+        }
+    }
+
+    fun retryTerrain() = loadTerrain(_state.value.place)
+
+    // ---- Date et heure ----
+
+    fun setDate(date: LocalDate) {
+        _state.update { it.copy(date = date) }
+        recompute()
+    }
+
+    fun shiftDays(days: Long) = setDate(_state.value.date.plusDays(days))
+
+    fun shiftMonths(months: Long) = setDate(_state.value.date.plusMonths(months))
+
+    /** Place la date et l'heure sur un instant donné (dans le fuseau du lieu). */
+    fun goTo(instant: Instant) {
+        val local = instant.atZone(_state.value.zone)
+        _state.update { it.copy(date = local.toLocalDate(), minuteOfDay = local.hour * 60 + local.minute) }
+        recompute()
+    }
+
+    fun setMinute(minute: Int) = _state.update { it.copy(minuteOfDay = minute.coerceIn(0, 1439)) }
+
+    fun now() {
+        val now = ZonedDateTime.now(_state.value.zone)
+        _state.update { it.copy(date = now.toLocalDate(), minuteOfDay = now.hour * 60 + now.minute) }
+        recompute()
+    }
+
+    fun togglePlay() {
+        if (playJob?.isActive == true) {
+            playJob?.cancel()
+            _state.update { it.copy(playing = false) }
+            return
+        }
+        _state.update { it.copy(playing = true) }
+        playJob = viewModelScope.launch {
+            while (true) {
+                delay(40)
+                _state.update { it.copy(minuteOfDay = (it.minuteOfDay + 3) % 1440) }
+            }
+        }
+    }
+
+    // ---- Calculs ----
+
+    private fun recompute() {
+        val snapshot = _state.value
+        computeJob?.cancel()
+        computeJob = viewModelScope.launch {
+            val result = withContext(Dispatchers.Default) {
+                val (lat, lon) = snapshot.place.lat to snapshot.place.lon
+                val zone = snapshot.zone
+                val date = snapshot.date
+                Computed(
+                    events = SunEvents.compute(date, zone, lat, lon, snapshot.horizon),
+                    week = (1L..7L).map { SunEvents.compute(date.plusDays(it), zone, lat, lon, snapshot.horizon) },
+                    dayPath = SunPath.forDay(date, zone, lat, lon),
+                    summerPath = SunPath.forDay(LocalDate.of(date.year, 6, 21), zone, lat, lon, 10),
+                    winterPath = SunPath.forDay(LocalDate.of(date.year, 12, 21), zone, lat, lon, 10),
+                    moonDay = MoonEvents.compute(date, zone, lat, lon, snapshot.horizon),
+                    moonPath = MoonEvents.path(date, zone, lat, lon),
+                    lunarEvents = date.withDayOfMonth(1).atStartOfDay(zone).toInstant().let { from ->
+                        LunarCalendar.events(from, date.withDayOfMonth(1).plusMonths(12).atStartOfDay(zone).toInstant(), lat, lon, zone, snapshot.horizon)
+                    },
+                )
+            }
+            _state.update {
+                if (it.place != snapshot.place || it.date != snapshot.date || it.horizon !== snapshot.horizon) it
+                else it.copy(
+                    events = result.events,
+                    week = result.week,
+                    dayPath = result.dayPath,
+                    summerPath = result.summerPath,
+                    winterPath = result.winterPath,
+                    moonDay = result.moonDay,
+                    moonPath = result.moonPath,
+                    lunarEvents = result.lunarEvents,
+                )
+            }
+        }
+    }
+
+    private class Computed(
+        val events: DayEvents,
+        val week: List<DayEvents>,
+        val dayPath: List<PathPoint>,
+        val summerPath: List<PathPoint>,
+        val winterPath: List<PathPoint>,
+        val moonDay: MoonDay,
+        val moonPath: List<PathPoint>,
+        val lunarEvents: List<LunarEvent>,
+    )
+}
